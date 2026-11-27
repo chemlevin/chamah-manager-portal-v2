@@ -15,6 +15,8 @@ const PROTOCOL_VERSION = '2025-03-26';
 const SERVER_VERSION = '1.7.0';
 const CONTRACT_VERSION = '1.0.0';
 const MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES = 300000;
+const DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS = 10000;
+const OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS = 120000;
 const BASE_TOOLS = [
   {name:'get_profile',description:'Return the authenticated profile and non-sensitive server-resolved role classification represented by this connection',inputSchema:{type:'object',properties:{},additionalProperties:false},outputSchema:{type:'object',properties:{id:{type:'string'},name:{type:'string'},email:{type:'string'},nickname:{type:'string'},role_classification:{type:'string',enum:['DIRECTOR','MANAGER']}},required:['id','role_classification'],additionalProperties:false},_meta:{'openai/profile':true}},
   {name:'propose_supplier_bank_detail',description:'Propose an idempotent supplier bank-account change',inputSchema:{type:'object',properties:{supplier_id:{type:'string'},bank_detail:{type:'object'},idempotency_key:{type:'string'}},required:['supplier_id','bank_detail','idempotency_key'],additionalProperties:false}},
@@ -147,8 +149,8 @@ function mcpDiagnostic(req,method,toolName,rpc,role,e){
  return diagnosticId;
 }
 function diagnosticErrorResponse(id,diagnosticId){return {jsonrpc:'2.0',id,error:{code:-32603,message:'Internal error',data:{diagnostic_id:diagnosticId}}};}
-async function api(path,token,body){
- const r=await fetch(SUPABASE_URL+path,{method:body===undefined?'GET':'POST',headers:{apikey:API_KEY,Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});
+async function api(path,token,body,timeoutMs=DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS){
+ const r=await fetch(SUPABASE_URL+path,{method:body===undefined?'GET':'POST',headers:{apikey:API_KEY,Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(timeoutMs)});
  const data=await r.json().catch(()=>null);
  if(!r.ok)throw Object.assign(new Error('Upstream request rejected'),{status:r.status,upstreamCode:redactUpstreamDiagnostic(data?.code),upstreamMessage:redactUpstreamDiagnostic(data?.message)});
  return data;
@@ -481,7 +483,8 @@ module.exports=async function handler(req,res){
  const originOperation={preview_operational_changes:'PREVIEW',preview_daycare_import:'PREVIEW',request_operational_approval:'APPROVAL',request_daycare_import_approval:'APPROVAL',request_supplier_bank_verification_approval:'APPROVAL',request_payment_transition_approval:'APPROVAL',request_policy_archive_approval:'APPROVAL',request_bulk_policy_archive_approval:'APPROVAL',commit_operational_changes:'COMMIT',commit_daycare_import:'COMMIT',verify_supplier_bank_detail:'COMMIT',transition_payment_request:'COMMIT',register_source_evidence:'PREVIEW',register_source_evidence_bundle:'PREVIEW',archive_operational_record:'ARCHIVE',archive_policy:'DELETE',bulk_archive_policies:'DELETE'}[name];
  if(originOperation)try{await recordRequestOrigin(req,token,originOperation,name,resource);}catch(e){return send(res,200,{jsonrpc:'2.0',id,result:{content:[{type:'text',text:'Request-origin audit unavailable'}],isError:true}});}
  try{
-  const result=await api('/rest/v1/rpc/'+rpc,token,params);
+  const timeoutMs=name==='commit_operational_changes'?OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS:DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS;
+  const result=await api('/rest/v1/rpc/'+rpc,token,params,timeoutMs);
   const structuredContent=toStructuredContent(result);
   if(name==='get_operational_batch_page'&&Buffer.byteLength(JSON.stringify(structuredContent),'utf8')>MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES)return send(res,200,error(id,-32001,'Operational batch page exceeds response-size limit; reduce limit and retry with the same cursor'));
   return send(res,200,{jsonrpc:'2.0',id,result:{content:[{type:'text',text:JSON.stringify(structuredContent)}],structuredContent,isError:false}});
