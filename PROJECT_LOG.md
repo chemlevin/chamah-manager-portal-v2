@@ -6873,3 +6873,22 @@ Preview URL: None.
 Production URL (if deployed): `https://chamah-portal.vercel.app` (unchanged; database migration only).
 Blockers: None.
 Next recommended TRACK: Director review of READY batch `8a5761b8-d2d8-49dd-89b6-fac1a5dc900c`; Approval and Commit remain separately governed and were not requested or run.
+
+### TRACK: CHAMAH-TAMAT-GOVERNED-WRITE-INFRASTRUCTURE-2026-11-27-001
+
+TRACK: CHAMAH-TAMAT-GOVERNED-WRITE-INFRASTRUCTURE-2026-11-27-001
+Status: COMPLETE — Production connector verified; no TAMAT business records changed
+Summary: Added `government_funding_records` and `child_discrepancies` to the authenticated operational catalog and existing Preview → Reconciliation → Approval → Commit → Read-back workflow. Added create/update support, daycare reassignment for both entities, report reassignment for funding records, deterministic stable-key matching, fail-closed duplicate ambiguity, explicit-record duplicate correction with `row_version`, preserved previous-value audit evidence, authoritative funding-amount validation, RLS/grant hardening, and required foreign-key/concurrency indexes.
+Root cause: Private entity metadata existed, but both entities were omitted from the public catalog; deterministic matching did not route them; `child_discrepancies` lacked `row_version`; isolated Preview also lacked funding `row_version` because of environment drift.
+Files changed: `supabase/migrations/20261127132844_govern_tamat_funding_and_discrepancy_writes.sql`; `supabase/migrations/20261127133204_govern_tamat_funding_row_version_compatibility.sql`; `tests/tamat-governed-write-support.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added idempotent `row_version` compatibility, version triggers, FK/concurrency indexes, wrapped governed entity metadata/matching/generic-apply/catalog functions, authoritative source-field validation, schema cache notification, and catalog capabilities. No existing business row was inserted, updated, archived, reassigned, or deleted.
+Migrations: Preview and Production `govern_tamat_funding_and_discrepancy_writes`; Preview and Production `govern_tamat_funding_row_version_compatibility`.
+Edge Functions: None.
+Tests: 13/13 focused Node governance/regression tests passed. Isolated Preview transaction verified funding/discrepancy create and update, report reassignment, row-version increments, prior-value capture, authoritative-amount rejection, and duplicate ambiguity rejection; rollback read-back returned zero fixture rows. Authenticated Preview and Production catalog read-back exposed both entities. Production RLS, zero direct public/anon/authenticated grants, row-version columns, triggers, and migration history were verified.
+Production impact: Database infrastructure and connector catalog only. Protected pre/post counts remained funding 476 and discrepancies 257. Report 1 remained 269 linked records with report digest `bd52256b93c10e82507d78815a4b1ed2f5e8aea4dd89fdc56f1330b667ea90ad` and records digest `713638948227eea5a6491bc846a5c49cd4835b9f4449e7949f5a1c7728522333`. Report 2 remained 1 linked record with report digest `7c25697a97b6246238f2a0e13361f25c9ae18b8ea3e0c877996aeacd777f1b09` and records digest `5cd8a0073428e009284a9f9cf241e8fc0de66118ed57e78c2a85bc6e00efb65c`.
+Commit SHA: `aedc9bc05880c66700d2b2d6d3c188beb96b01da` (implementation and tests); completion-log commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration and authenticated connector catalog verified; no frontend deployment required).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (database migration and authenticated connector catalog verified; frontend alias unchanged).
+Blockers: None.
+Next recommended TRACK: Use the exposed governed tools for a separately authorized TAMAT correction Preview and reconciliation; Approval and Commit remain explicit Director-controlled stages.
