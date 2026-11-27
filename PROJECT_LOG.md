@@ -6892,3 +6892,22 @@ Preview URL: `https://chamah-director-preview.vercel.app` (database migration an
 Production URL (if deployed): `https://chamah-portal.vercel.app` (database migration and authenticated connector catalog verified; frontend alias unchanged).
 Blockers: None.
 Next recommended TRACK: Use the exposed governed tools for a separately authorized TAMAT correction Preview and reconciliation; Approval and Commit remain explicit Director-controlled stages.
+
+### TRACK: INTERNAL — PRODUCTION MCP LARGE COMMIT TIMEOUT
+
+TRACK: INTERNAL
+Status: COMPLETE — Production deployed and authenticated read-only verification passed
+Summary: Extended only the Supabase request timeout used by `commit_operational_changes` from 10 seconds to 120 seconds while retaining the 10-second default for every other MCP Supabase request. Deployed the change to the verified `chamah-portal` Production project and performed read-only authenticated verification; the supplied business batch was not committed.
+Root cause: The shared MCP/API Supabase fetch wrapper applied `AbortSignal.timeout(10000)` to the long-running `portal_mcp_commit_operational_changes_v1` call, aborting governed large-batch commits before the database operation could finish.
+Files changed: `api/mcp.js`; `tests/operational-commit-timeout.test.mjs`; `PROJECT_LOG.md`.
+Database changes: None. Supplied batch `2c5efaf1-c1f3-4730-bd3a-2da86fc08d1c` remained READY with 245 staged, 245 lineage, 245 eligible, 0 committed, and digest `c8b9ccec83dec7701b7e462eb537f73f4fa102b5d34d44f563ba07a298fa2711` at post-deployment read-back.
+Migrations: None.
+Edge Functions: None.
+Tests: New focused timeout/governance tests 3/3 passed; related TRACK120 and TAMAT governance tests passed; `node --check api/mcp.js` and `git diff --check` passed. One unrelated pre-existing TRACK132 assertion expects MCP server version `1.6.0` while source is already `1.7.0`. Local build correctly failed closed without required Production environment variables; Vercel Production build succeeded and deployment reached READY. Authenticated live `get_profile` returned `DIRECTOR`; live `get_operational_batch_status` and connector tool discovery succeeded without mutation.
+Production impact: Production MCP only. `commit_operational_changes` now uses a 120,000 ms client abort timeout; all other Supabase MCP requests retain 10,000 ms. Deployment `dpl_97CvKZox4Tuhuke6BgE3Lz2RFQWw` is READY and assigned to `https://chamah-portal.vercel.app`. No business data, approval semantics, authorization, idempotency, digest, or canonical logic changed. Post-deployment approval read-back reported `EXPIRED` and unconsumed with `next_action=REQUEST_NEW_APPROVAL`; no Commit was attempted.
+Commit SHA: `c63808e0c12e5bab923e0dd90b6959c3028d539d` (deployed implementation and focused test); completion-log commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` (deployment `dpl_97CvKZox4Tuhuke6BgE3Lz2RFQWw`).
+Blockers: The supplied approval is now expired; a new governed approval is required before ChatGPT can resume Commit. This code/deployment task has no blocker.
+Next recommended TRACK: ChatGPT obtains a fresh Director approval for the unchanged batch/digest, then performs Commit and persisted read-back. Codex must not perform that business Commit in this TRACK.
