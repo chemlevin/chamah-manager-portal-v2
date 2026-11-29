@@ -7026,3 +7026,21 @@ Preview URL: None (no frontend deployment required or performed).
 Production URL (if deployed): Database-only governed change; canonical frontend was not redeployed.
 Blockers: None.
 Next recommended TRACK: None.
+## 2026-11-29 — CHAMAH-REALISTIC-STAFFING-FINAL-INTEGRATION
+
+TRACK: CHAMAH-REALISTIC-STAFFING-FINAL-INTEGRATION
+Status: COMPLETE — Production data and application verification recorded in final handoff
+Summary: Integrated approved Rules 73 v2 and 74 v2 without recreating them; persisted September monthly informational staffing separately from six approved annual baselines; fixed Ganon at 2.5; amended Rules 34–37 to consume only the Rule 74 stable key while preserving annual rates and Rule 42 analytical allocation; activated canonical calendar inputs through governed batches; retained payroll and locked history.
+Root cause: Rules 73/74 were approved but had no applicability or persisted runtime model, Rules 34–37 still consumed the mutable monthly staffing calculation, and canonical calendar headers/dependencies remained DRAFT. Lifecycle-only calendar activation also exposed a source-registration retry defect for already-registered day rows.
+Files changed: `chamah-manager-portal/new/app.js`; `chamah-manager-portal/new/budget-calculations.js`; `supabase/functions/portal-runtime-config/index.ts`; `supabase/migrations/20261129172816_realistic_staffing_final_integration.sql`; `supabase/migrations/20261129175315_realistic_staffing_batch_approval_linkage.sql`; `tests/realistic-staffing-final-integration.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added separate monthly staffing information, annual staffing baseline, and downstream budget-consumption tables; added holiday-hours field; added stable-key/calendar validation and exact registered-calendar retry handling. Six monthly information rows and six annual baselines were committed through governed batch `1c6c999d-9146-4efd-9dd9-d22d7bd82778`. Rules 34–37 were amended to v2 through four governed rule batches. Rule 73 applicability batch `474f9d52-4e04-4291-b9e6-4fd7022e634b` and Rule 74 applicability batch `19d36781-23b5-498f-a047-a524e23ade34` committed.
+Migrations: `realistic_staffing_final_integration`; `realistic_staffing_batch_approval_linkage`.
+Edge Functions: `portal-runtime-config` updated to expose separated monthly/baseline datasets; Production version recorded in final verification.
+Tests: 21 focused Node tests passed; syntax check and diff check passed. Environment-gated build was deferred to the verified Vercel deployment environment.
+Production impact: Canonical calendar dependency batch `a4974972-265b-41c3-ad51-ecbe9e4117d1` committed 67 lifecycle-only updates; calendar header/day batch `803fd14f-ecb6-4d23-af26-9c16d3d578ca` committed 732 exact-source rows. Payroll formulas and protected historical facts were not changed.
+Commit SHA: Pending commit below.
+Branch: `codex/chamah-calculation-rules-foundation-git-001`.
+Preview URL: `https://chamah-director-preview.vercel.app`.
+Production URL (if deployed): `https://chamah-portal.vercel.app`.
+Blockers: None.
+Next recommended TRACK: None.

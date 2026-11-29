@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+
+const calculationSource = fs.readFileSync(new URL('../chamah-manager-portal/new/budget-calculations.js', import.meta.url), 'utf8');
+const runtimeSource = fs.readFileSync(new URL('../supabase/functions/portal-runtime-config/index.ts', import.meta.url), 'utf8');
+const migration = fs.readFileSync(new URL('../supabase/migrations/20261129172816_realistic_staffing_final_integration.sql', import.meta.url), 'utf8');
+
+test('Rule 73 monthly information and Rule 74 annual baseline use stable keys and separate persisted datasets', () => {
+  assert.match(calculationSource, /monthlyRealisticStaffing: 'b8a3d3cd-c8d9-4a56-8e15-4ed086843cef'/);
+  assert.match(calculationSource, /annualStaffingBaseline: 'ffa80b01-9ea0-45d9-a5f0-43bb3bf58785'/);
+  assert.match(runtimeSource, /daycare_monthly_staffing_information/);
+  assert.match(runtimeSource, /daycare_annual_staffing_baselines/);
+  assert.match(migration, /create table if not exists public\.daycare_monthly_staffing_information/);
+  assert.match(migration, /create table if not exists public\.daycare_annual_staffing_baselines/);
+});
+
+test('nearest-half calculation includes holiday hours and active manager/cook positions while payroll remains untouched', () => {
+  assert.match(calculationSource, /requiredStaff \* \(numberValue\(operatingHours\) \+ holidayHours\)/);
+  assert.match(calculationSource, /activeManagerPositions \+ activeCookPositions/);
+  assert.match(calculationSource, /roundNearestHalf/);
+  assert.match(calculationSource, /payrollBudget: caregiverBudget == null \? null : moneyRound\(caregiverBudget \+ fixedBudget\)/);
+});
+
+test('Ganon is fixed at 2.5 and office staffing budgets consume only Rule 74 baselines', () => {
+  assert.match(migration, /dcode='DC-GANON' and new\.approved_staff_fte<>2\.5/);
+  assert.match(calculationSource, /ANNUAL_STAFFING_CATEGORY_CODES/);
+  assert.match(calculationSource, /annualBaseline \? budgetStaffFte \* rate \/ 12 : null/);
+  assert.match(migration, /staffing_baseline_rule_key/);
+  assert.match(migration, /'03e02e17-fb66-40b0-9c15-79e15c330aad'/);
+});
+
+test('calendar drafts and mutable rule-number lookup fail closed', () => {
+  assert.match(migration, /Canonical calendar inputs are not fully approved/);
+  assert.match(migration, /Stable Rule 73\/74 dependency mismatch/);
+  assert.doesNotMatch(calculationSource, /rule_number\s*===\s*(73|74)/);
+});

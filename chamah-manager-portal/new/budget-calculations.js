@@ -6,7 +6,14 @@ const GOVERNED_RULE_KEYS = Object.freeze({
   ratio: 'e3f98483-6328-4cba-8529-5b16db7addb4', rounding: '0d1da6d4-fd05-4238-becc-099ff44ce98e',
   aggregation: 'e0b15e9f-1b01-4ab7-918c-bcd16348aefa', hours: '1f1d1171-c33f-48be-9a60-2b400e5cf66e',
   context: '741d22b8-a5f9-4fb7-a991-665ed8b01356',
+  monthlyRealisticStaffing: 'b8a3d3cd-c8d9-4a56-8e15-4ed086843cef',
+  annualStaffingBaseline: 'ffa80b01-9ea0-45d9-a5f0-43bb3bf58785',
 });
+const ANNUAL_STAFFING_CATEGORY_CODES = new Set(['CAT-TRAINING', 'CAT-ANNUAL-TRIP', 'CAT-HOLIDAY-GIFT-CARD', 'CAT-TEAM-BONDING']);
+
+export function roundNearestHalf(value) {
+  return Math.floor(numberValue(value) * 2 + 0.5 + Number.EPSILON) / 2;
+}
 
 function inDateRange(month, from, to) {
   const key = monthKey(month);
@@ -116,7 +123,19 @@ export function calculateBudgetModel(data, options) {
       const fixedRows = fixedRules.map((rule) => ({ type: 'fixed', month: key, allocationUnitId: daycare.allocation_unit_id, daycareId: daycare.daycare_id, daycare: daycare.display_name, role: rule.parameter_1 || 'תפקיד קבוע', positions: numberValue(rule.parameter_2), monthlyCostPerPosition: numberValue(rule.numeric_value), budget: numberValue(rule.parameter_2) * numberValue(rule.numeric_value), category: categoryById.get(rule.budget_category_id)?.display_name || '' }));
       const fixedBudget = fixedRows.reduce((total, row) => total + row.budget, 0);
       if (!fixedSourceRules.length) addIssue('MISSING_FIXED_STAFF_RULE', 'לא נמצאו כללי עובדים קבועים למעון.', { month: key, daycare: daycare.display_name });
-      const budgetStaffFte = staffingParameter?.monthly_hours_per_fte ? requiredHours / numberValue(staffingParameter.monthly_hours_per_fte) : 0;
+      const monthlyStaffingRule = governedRule(GOVERNED_RULE_KEYS.monthlyRealisticStaffing, key);
+      const annualBaselineRule = governedRule(GOVERNED_RULE_KEYS.annualStaffingBaseline, key);
+      const activeManagerPositions = fixedRows.filter((row) => /מנהל|manager/i.test(row.role)).reduce((sum, row) => sum + row.positions, 0);
+      const activeCookPositions = fixedRows.filter((row) => /טבח|מבשל|cook/i.test(row.role)).reduce((sum, row) => sum + row.positions, 0);
+      const holidayHours = numberValue(operatingResult?.holiday_hours);
+      const calculatedMonthlyStaffFte = roundNearestHalf((requiredStaff * (numberValue(operatingHours) + holidayHours)) / 160 + activeManagerPositions + activeCookPositions);
+      const persistedMonthly = (data.monthlyStaffingResults || []).find((item) => item.daycare_id === daycare.daycare_id && item.school_year_month_id === monthRow.school_year_month_id && item.lifecycle_status === 'ACTIVE');
+      const annualBaseline = (data.annualStaffingBaselines || []).find((item) => item.daycare_id === daycare.daycare_id && item.school_year_id === options.schoolYearId && item.lifecycle_status === 'ACTIVE' && inDateRange(key, item.effective_from, item.effective_to));
+      const monthlyRealisticStaffFte = daycare.daycare_code === 'DC-GANON' && annualBaseline ? numberValue(annualBaseline.approved_staff_fte) : calculatedMonthlyStaffFte;
+      if (monthlyStaffingRule && !persistedMonthly) addIssue('MISSING_MONTHLY_STAFFING_RESULT', 'חסר חישוב תקינה חודשי מאושר ושמור.', { month: key, daycare: daycare.display_name });
+      if (monthlyStaffingRule && persistedMonthly && numberValue(persistedMonthly.informational_staff_fte) !== monthlyRealisticStaffFte) addIssue('STALE_MONTHLY_STAFFING_RESULT', 'חישוב התקינה החודשי השמור אינו תואם לקלט הקנוני.', { month: key, daycare: daycare.display_name });
+      if (annualBaselineRule && !annualBaseline) addIssue('MISSING_ANNUAL_STAFFING_BASELINE', 'חסר בסיס תקינה שנתי מאושר למעון.', { month: key, daycare: daycare.display_name });
+      const budgetStaffFte = annualBaselineRule ? numberValue(annualBaseline?.approved_staff_fte) : (staffingParameter?.monthly_hours_per_fte ? requiredHours / numberValue(staffingParameter.monthly_hours_per_fte) : 0);
       const expenseRows = [];
       const expenseRules = data.budgetRules.filter((rule) => categoryById.get(rule.budget_category_id)?.category_type === 'EXPENSE' && !['CAT-PAYROLL-STAFF', 'CAT-PAYROLL-NONSTAFF'].includes(categoryById.get(rule.budget_category_id)?.budget_category_code) && rule.school_year_id === options.schoolYearId && ruleActive(rule, key) && rule.show_budget !== false && (rule.display_scope === 'ALL_DAYCARES' || rule.display_scope === 'SPECIFIC_DAYCARE' && rule.daycare_id === daycare.daycare_id));
       const byCategory = new Map();
@@ -133,11 +152,12 @@ export function calculateBudgetModel(data, options) {
         else if (method === 'PER_CHILD_WORKDAY' && workdays != null) budget = children * workdays * rate;
         else if (method === 'PER_CHILD_ANNUAL') budget = children * rate / 12;
         else if (method === 'PER_CLASSROOM_ANNUAL') budget = activeClassrooms.length * rate / 12;
-        else if (method === 'PER_STAFF_ANNUAL') budget = budgetStaffFte * rate / 12;
+        else if (method === 'PER_STAFF_ANNUAL' && ANNUAL_STAFFING_CATEGORY_CODES.has(code)) budget = annualBaseline ? budgetStaffFte * rate / 12 : null;
+        else if (method === 'PER_STAFF_ANNUAL') addIssue('UNSUPPORTED_STAFFING_BUDGET_DEPENDENCY', 'תקציב שנתי לפי תקינה מותר רק לכללים 34–37 המחוברים לכלל 74.', { month: key, daycare: daycare.display_name, categoryCode: code });
         else addIssue('UNSUPPORTED_BUDGET_METHOD', `שיטת התקציב ${method || 'ללא קוד'} אינה נתמכת.`, { month: key, daycare: daycare.display_name });
         if (budget != null) expenseRows.push({ type: 'expense', month: key, allocationUnitId: daycare.allocation_unit_id, daycareId: daycare.daycare_id, daycare: daycare.display_name, category: categoryById.get(rule.budget_category_id)?.display_name || '', categoryCode: categoryById.get(rule.budget_category_id)?.budget_category_code || '', method, rate, children, activeClassrooms: activeClassrooms.length, budgetStaffFte, workdays, budget: moneyRound(budget) });
       }
-      rows.push(...classroomRows, ...fixedRows, ...expenseRows, { type: 'daycare-month', month: key, allocationUnitId: daycare.allocation_unit_id, daycareId: daycare.daycare_id, daycare: daycare.display_name, children, activeClassrooms: activeClassrooms.length, requiredCaregivers: requiredStaff, operatingHours, requiredHours, hourlyBudgetCost: staffingParameter?.hourly_budget_cost == null ? null : numberValue(staffingParameter.hourly_budget_cost), caregiverBudget: caregiverBudget == null ? null : moneyRound(caregiverBudget), fixedBudget: moneyRound(fixedBudget), payrollBudget: caregiverBudget == null ? null : moneyRound(caregiverBudget + fixedBudget), tuitionBudget: moneyRound(tuitionBudget), expenseBudget: moneyRound(expenseRows.reduce((total, row) => total + row.budget, 0)) });
+      rows.push(...classroomRows, ...fixedRows, ...expenseRows, { type: 'daycare-month', month: key, allocationUnitId: daycare.allocation_unit_id, daycareId: daycare.daycare_id, daycare: daycare.display_name, children, activeClassrooms: activeClassrooms.length, requiredCaregivers: requiredStaff, operatingHours, holidayHours, requiredHours, monthlyRealisticStaffFte, annualBudgetStaffFte: annualBaseline ? budgetStaffFte : null, staffingRule73Key: monthlyStaffingRule?.rule_key || null, staffingRule74Key: annualBaselineRule?.rule_key || null, hourlyBudgetCost: staffingParameter?.hourly_budget_cost == null ? null : numberValue(staffingParameter.hourly_budget_cost), caregiverBudget: caregiverBudget == null ? null : moneyRound(caregiverBudget), fixedBudget: moneyRound(fixedBudget), payrollBudget: caregiverBudget == null ? null : moneyRound(caregiverBudget + fixedBudget), tuitionBudget: moneyRound(tuitionBudget), expenseBudget: moneyRound(expenseRows.reduce((total, row) => total + row.budget, 0)) });
     }
 
     const selectedOfficeUnits = (data.allocationUnits || data.units || []).filter((unit) => (includeAllUnits || selectedUnitIds.has(unit.allocation_unit_id)) && unit.lifecycle_status === 'ACTIVE' && unit.allocation_unit_type === 'OFFICE');
