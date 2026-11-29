@@ -7044,3 +7044,21 @@ Preview URL: `https://chamah-director-preview.vercel.app`.
 Production URL (if deployed): `https://chamah-portal.vercel.app`.
 Blockers: None.
 Next recommended TRACK: None.
+## 2026-11-29 — CHAMAH-REALISTIC-STAFFING-VERIFICATION-FIX
+
+TRACK: CHAMAH-REALISTIC-STAFFING-VERIFICATION-FIX
+Status: COMPLETE — final deployment identity recorded in handoff
+Summary: Corrected September Rule 73 normalization to derive the full 205 scheduled-hour complement less 136.5 canonical actual hours, producing 68.5 missing hours without re-adding calendar exceptions. Bound all six Rule 74 baselines to their verified monthly Rule 73 records with SHA-256 record digests and the exact governed batch approval. Replaced Rules 34–37 v2 with governed v3 versions that restore `SAFE_EXPRESSION_BUDGET_V1`, truthful IMPLEMENTED/ENFORCED metadata, inherited applicability, Rule 74-only staffing dependency, and Rule 42 allocation. Baseline correction automatically executed 24 safe-expression results and atomically replaced downstream materialization.
+Root cause: The initial correction treated explicit September exceptions as the entire holiday-hours value instead of deriving scheduled-minus-actual hours; baseline source links and digests were placeholders; the Rules 34–37 v2 amendment omitted the existing handler code.
+Files changed: `supabase/migrations/20261129180839_realistic_staffing_verification_fix.sql`; `tests/realistic-staffing-final-integration.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added governed normalization/digest triggers, verified Rule 73→74 linkage enforcement, automatic safe-expression recalculation lineage, and result/run references on downstream consumption. Existing six baselines were corrected in place; none were duplicated.
+Migrations: `realistic_staffing_verification_fix` and `realistic_staffing_verification_indexes` applied to isolated Preview and Production.
+Edge Functions: None.
+Tests: 23 focused Node tests passed; migration compiled in Preview and Production; Production read-back confirmed six corrected monthly results, six valid source links/digest chains, four enforced v3 rules, 24 new calculation results, and 24 automatically refreshed consumption rows.
+Production impact: Governed 17-row correction batch `6df24cb5-0554-4bf2-ba46-926f6b4fa579`, digest `85d52877ac397b39c8bb4b78e3777651ffcfe0c3b1badf8c15165d614ae8ef6f`, approval `0342b5c9-9393-4c05-9a41-bacdb32a62fc`. Annual baseline remains 85 FTE; annual/monthly authoritative budgets remain ILS 270,300 / 22,525. Rule 42 and protected domains unchanged.
+Commit SHA: Pending commit below.
+Branch: `codex/realistic-staffing-final-integration` (published from existing calculation-rules worktree without including the unrelated generated-catalog modification).
+Preview URL: `https://chamah-director-preview.vercel.app`.
+Production URL (if deployed): `https://chamah-portal.vercel.app`.
+Blockers: None.
+Next recommended TRACK: None.
