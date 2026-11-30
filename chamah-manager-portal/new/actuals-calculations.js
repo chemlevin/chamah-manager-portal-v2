@@ -137,11 +137,12 @@ export function categoryActuals({ bankRows = [], payrollRows = [] } = {}) {
 // Canonical multi-source actuals. A stable source identity may contribute at
 // most one canonical economic event. Analytical allocations (Rule 42) are
 // report-only and are intentionally excluded from organization totals.
-export function resolveBudgetActuals({ sources = [], employeeAllocations = [], reportingRules = [] } = {}) {
+export function resolveBudgetActuals({ sources = [], employeeAllocations = [], departmentPolicies = [], reportingRules = [] } = {}) {
   const issues = [];
   const canonical = [];
   const seen = new Set();
   const activeEmployeeRules = (employeeAllocations || []).filter((rule) => rule.lifecycle_status !== 'ARCHIVED');
+  const activeDepartmentPolicies = (departmentPolicies || []).filter((rule) => rule.lifecycle_status !== 'ARCHIVED');
 
   const add = (row) => {
     const month = monthKey(row.reporting_month || row.month);
@@ -151,13 +152,17 @@ export function resolveBudgetActuals({ sources = [], employeeAllocations = [], r
       issues.push({ code: 'ACTUAL_ATTRIBUTION_INCOMPLETE', identity, row });
       return;
     }
-    if (!row.allocation_unit_id || !row.budget_category_id) issues.push({ code: 'ACTUAL_UNCLASSIFIED', identity, row });
+    const policies = !row.budget_category_id && row.allocation_unit_id ? activeDepartmentPolicies.filter((rule) => rule.allocation_unit_id === row.allocation_unit_id && (!rule.source_type_code || rule.source_type_code === row.source_type_code) && inMonthRange(month, rule.effective_from, rule.effective_to)) : [];
+    const specific = policies.filter((rule) => rule.source_type_code === row.source_type_code);
+    const applicable = specific.length ? specific : policies.filter((rule) => !rule.source_type_code);
+    const classificationStatus = row.classification_status || (row.allocation_unit_id && row.budget_category_id ? 'RESOLVED' : applicable.length > 1 ? 'AMBIGUOUS' : applicable[0]?.expense_treatment === 'INTENTIONALLY_NON_BUDGETED' ? 'INTENTIONALLY_NON_BUDGETED' : 'UNRESOLVED');
+    if (classificationStatus === 'AMBIGUOUS' || classificationStatus === 'UNRESOLVED') issues.push({ code: `ACTUAL_${classificationStatus}`, identity, row });
     if (seen.has(identity)) {
       issues.push({ code: 'DUPLICATE_ACTUAL_SOURCE', identity });
       return;
     }
     seen.add(identity);
-    canonical.push({ ...row, reporting_month: month, economic_event_type: economicEventType, amount: moneyValue(row.amount), analytical_only: false });
+    canonical.push({ ...row, reporting_month: month, economic_event_type: economicEventType, amount: moneyValue(row.amount), analytical_only: false, classification_status: classificationStatus, department_expense_policy_id: applicable.length === 1 ? applicable[0].department_expense_policy_id || null : null });
   };
 
   (sources || []).forEach((source) => {
@@ -188,6 +193,10 @@ export function resolveBudgetActuals({ sources = [], employeeAllocations = [], r
     issues,
     actualExpenseTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE').reduce((sum, row) => sum + row.amount, 0)),
     paymentTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'PAYMENT').reduce((sum, row) => sum + row.amount, 0)),
+    resolvedActualExpenseTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE' && row.classification_status === 'RESOLVED').reduce((sum, row) => sum + row.amount, 0)),
+    intentionallyNonBudgetedActualExpenseTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE' && row.classification_status === 'INTENTIONALLY_NON_BUDGETED').reduce((sum, row) => sum + row.amount, 0)),
+    ambiguousActualExpenseTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE' && row.classification_status === 'AMBIGUOUS').reduce((sum, row) => sum + row.amount, 0)),
+    unresolvedActualExpenseTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE' && row.classification_status === 'UNRESOLVED').reduce((sum, row) => sum + row.amount, 0)),
   };
 }
 

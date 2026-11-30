@@ -12,7 +12,7 @@ const API_KEY = process.env.CHAMAH_SUPABASE_PUBLISHABLE_KEY;
 const MCP_ORIGIN = configuredOrigin();
 const AUTH_SERVER = RUNTIME.issuer;
 const PROTOCOL_VERSION = '2025-03-26';
-const SERVER_VERSION = '1.9.0';
+const SERVER_VERSION = '1.10.0';
 const CONTRACT_VERSION = '1.0.0';
 const MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES = 300000;
 const DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS = 10000;
@@ -50,6 +50,10 @@ const BASE_TOOLS = [
   {name:'request_employee_budget_allocation_approval',description:'Create Director approval bound to the exact unchanged employee-allocation Preview digest',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
   {name:'commit_employee_budget_allocation',description:'Atomically commit an approved employee allocation with optimistic concurrency and audit evidence',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},approval_id:{type:'string',format:'uuid'},expected_row_version:{type:'integer',minimum:1}},required:['batch_id','approval_id','expected_row_version'],additionalProperties:false}},
   {name:'get_employee_budget_allocation_batch',description:'Read back the exact employee-allocation Preview, approval, committed allocation, digest, provenance, and audit-bound identifiers',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'}},required:['batch_id'],additionalProperties:false}},
+  {name:'preview_department_expense_policies',description:'Stage configurable effective-dated department expense-attribution policies and reconcile affected canonical expenses without changing them',inputSchema:{type:'object',properties:{policies:{type:'array',minItems:1,maxItems:100,items:{type:'object',properties:{allocation_unit_id:{type:'string',format:'uuid'},source_type_code:{type:['string','null']},expense_treatment:{type:'string',enum:['INTENTIONALLY_NON_BUDGETED']},effective_from:{type:['string','null'],format:'date'},effective_to:{type:['string','null'],format:'date'},notes:{type:['string','null']}},required:['allocation_unit_id','expense_treatment'],additionalProperties:false}},source_provenance:{type:'object'},idempotency_key:{type:'string',minLength:8,maxLength:200}},required:['policies','source_provenance','idempotency_key'],additionalProperties:false}},
+  {name:'request_department_expense_policy_approval',description:'Create Director approval bound to the exact unchanged department-policy Preview digest',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
+  {name:'commit_department_expense_policies',description:'Atomically commit approved department expense-attribution policies with optimistic concurrency and audit evidence',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},approval_id:{type:'string',format:'uuid'},expected_row_version:{type:'integer',minimum:1}},required:['batch_id','approval_id','expected_row_version'],additionalProperties:false}},
+  {name:'get_department_expense_policy_batch',description:'Read back the exact department-policy Preview, approval, committed policies, digest, provenance, and audit-bound identifiers',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'}},required:['batch_id'],additionalProperties:false}},
   {name:'read_calculation_rule',description:'Read the complete immutable version chain for one stable rule key, including relationships, structured diffs and Preview/Approval/Commit references',inputSchema:{type:'object',properties:{rule_key:{type:'string',format:'uuid'},version:{type:'integer',minimum:1}},required:['rule_key'],additionalProperties:false}},
   {name:'preview_calculation_rule',description:'Validate and preview a new immutable rule or an amendment with reason, summary and server-computed structured diff; no rule is committed',inputSchema:{type:'object',properties:{payload:{type:'object'},idempotency_key:{type:'string',minLength:8,maxLength:160}},required:['payload','idempotency_key'],additionalProperties:false}},
   {name:'request_calculation_rule_approval',description:'Create Director approval bound to the exact unchanged rule Preview digest and expected version',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
@@ -345,6 +349,18 @@ module.exports=async function handler(req,res){
  case 'get_employee_budget_allocation_batch':
   if(Object.keys(args).length!==1||!UUID.test(args.batch_id||''))return send(res,200,error(id,-32602,'Invalid employee allocation batch ID'));
   rpc='portal_mcp_get_employee_budget_allocation_batch';params={p_batch_id:args.batch_id};break;
+ case 'preview_department_expense_policies':
+  if(Object.keys(args).length!==3||!Array.isArray(args.policies)||args.policies.length<1||args.policies.length>100||args.policies.some(p=>!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).some(k=>!['allocation_unit_id','source_type_code','expense_treatment','effective_from','effective_to','notes'].includes(k))||!UUID.test(p.allocation_unit_id||'')||p.expense_treatment!=='INTENTIONALLY_NON_BUDGETED')||!args.source_provenance||typeof args.source_provenance!=='object'||Array.isArray(args.source_provenance)||typeof args.idempotency_key!=='string'||args.idempotency_key.trim().length<8||args.idempotency_key.length>200)return send(res,200,error(id,-32602,'Invalid department expense policy Preview'));
+  rpc='portal_mcp_preview_department_expense_policies';params={p_policies:args.policies,p_source_provenance:args.source_provenance,p_idempotency_key:args.idempotency_key.trim()};break;
+ case 'request_department_expense_policy_approval':
+  if(Object.keys(args).length!==2||!UUID.test(args.batch_id||'')||typeof args.reason!=='string'||args.reason.trim().length<3||args.reason.length>500)return send(res,200,error(id,-32602,'Invalid department expense policy approval request'));
+  rpc='portal_mcp_request_department_expense_policy_approval';params={p_batch_id:args.batch_id,p_reason:args.reason.trim()};break;
+ case 'commit_department_expense_policies':
+  if(Object.keys(args).length!==3||!UUID.test(args.batch_id||'')||!UUID.test(args.approval_id||'')||!Number.isInteger(args.expected_row_version)||args.expected_row_version<1)return send(res,200,error(id,-32602,'Invalid department expense policy commit request'));
+  rpc='portal_mcp_commit_department_expense_policies';params={p_batch_id:args.batch_id,p_approval_id:args.approval_id,p_expected_row_version:args.expected_row_version};break;
+ case 'get_department_expense_policy_batch':
+  if(Object.keys(args).length!==1||!UUID.test(args.batch_id||''))return send(res,200,error(id,-32602,'Invalid department expense policy batch ID'));
+  rpc='portal_mcp_get_department_expense_policy_batch';params={p_batch_id:args.batch_id};break;
  case 'read_calculation_rule':
   if(Object.keys(args).some(k=>!['rule_key','version'].includes(k))||!UUID.test(args.rule_key||'')||(args.version!==undefined&&(!Number.isInteger(args.version)||args.version<1)))return send(res,200,error(id,-32602,'Invalid rule identity'));
   rpc='portal_mcp_read_calculation_rule';params={p_rule_key:args.rule_key,p_version:args.version||null};break;
