@@ -13,7 +13,7 @@ Verification date for entries below: `2026-11-30`.
 | Field | Value | Status | Evidence |
 |---|---|---|---|
 | Active branch | `codex/oauth-canonical-host` | VERIFIED | Git inspection, 2026-11-21 |
-| Active deployed implementation commit | `06750b239d673670f035ad32ad3cdd9dc596c95c` | VERIFIED | Git inspection, remote branch push, runtime-health, and deployed source hash, 2026-11-30 |
+| Active deployed implementation commit | `0e3a8182927185e8cc72c8ae11cd10e822bb94bb` | VERIFIED | Git inspection, remote branch push, runtime-health, and deployed source hash, 2026-11-30 |
 | Working tree | Dirty | VERIFIED | Git inspection, 2026-11-21 |
 
 ## Production
@@ -23,11 +23,11 @@ Verification date for entries below: `2026-11-30`.
 | Vercel project | `chamah-portal` | VERIFIED | Vercel read-only evidence, 2026-11-21 |
 | Vercel project ID | `prj_6IND7ee2E9s3KispBh6iBDWwQo6X` | VERIFIED | Vercel read-only evidence, 2026-11-21 |
 | Canonical alias | `https://chamah-portal.vercel.app` | VERIFIED | Vercel read-only evidence, 2026-11-21 |
-| READY deployment | `dpl_D49qNeQLZHtdTHk3xcrVioAjPmc5` | VERIFIED | `chamah-portal.vercel.app` alias read-back and Vercel deployment inspection, 2026-11-30 |
-| Serving deployment SHA | `06750b239d673670f035ad32ad3cdd9dc596c95c` | VERIFIED | Runtime-health read-back, clean release-worktree deployment, and deployed `api/mcp.js` SHA-1 match, 2026-11-30 |
+| READY deployment | `dpl_9wchXJft7en3PGBHsF2YsNYmrDgc` | VERIFIED | `chamah-portal.vercel.app` alias read-back and Vercel deployment inspection, 2026-11-30 |
+| Serving deployment SHA | `0e3a8182927185e8cc72c8ae11cd10e822bb94bb` | VERIFIED | Runtime-health read-back, clean release-worktree deployment, and deployed source parity, 2026-11-30 |
 | Supabase project | `vyyfuaqmbxvfqgbfqooc` / `chamah-manager` | VERIFIED CONFIGURATION | Vercel Production environment metadata and Supabase project read-back, 2026-11-23 |
 | Edge Function versions | Not established in this registry | UNKNOWN | Requires Production inspection |
-| MCP origin/catalog | `https://chamah-portal.vercel.app/api/mcp`; MCP 1.10.0 deployed Director catalog includes generic budget actuals plus governed employee-allocation and department-expense-policy Preview/Approval/Commit/Read-back | VERIFIED DEPLOYED ARTIFACT / CURRENT CONNECTOR CATALOG CACHED | Runtime-health, deployed `api/mcp.js` SHA-1 `ad3cfcc271f2416dea02030396b90a80828e4d58`, authenticated Director profile, and database RPC execution, 2026-11-30 |
+| MCP origin/catalog | `https://chamah-portal.vercel.app/api/mcp`; MCP 1.11.0 adds the generic monthly expense report while retaining governed budget-actuals and allocation/rule workflows | VERIFIED DEPLOYED ARTIFACT / CURRENT CONNECTOR CATALOG CACHED | Runtime-health, deployed `api/mcp.js` SHA-1 `52e8a4e7f05d0d902e318ca7dbf7149363523cf7`, authenticated Director profile, and Production RPC execution, 2026-11-30 |
 | OAuth issuer | `https://vyyfuaqmbxvfqgbfqooc.supabase.co/auth/v1` | VERIFIED CONFIGURATION | Production runtime contract and authenticated live connector, 2026-11-29 |
 
 ## Code Preview
@@ -37,8 +37,8 @@ Verification date for entries below: `2026-11-30`.
 | Vercel project | `chamah-manager-portal-v2-preview` | VERIFIED | Vercel project and domain read-back, 2026-11-23 |
 | Vercel project ID | `prj_TLJVhQfA8oTkM5MCqfehqmBfVGwy` | VERIFIED | Vercel and `.vercel/project.json`, 2026-11-21 |
 | Preview origin | `https://chamah-director-preview.vercel.app` | VERIFIED AS CONFIGURED | Vercel environment evidence, 2026-11-21 |
-| READY deployment | `dpl_4CYtYbJb7QxqF1UCkhFjmaureHAC` | VERIFIED | Canonical alias inspection and runtime-health read-back, 2026-11-30 |
-| Serving deployment SHA | `06750b239d673670f035ad32ad3cdd9dc596c95c` | VERIFIED | Runtime-health read-back, 2026-11-30 |
+| READY deployment | `dpl_9UYdY7L3GHrwY7JhuUyhPrCKieQv` | VERIFIED | Canonical alias inspection and runtime-health read-back, 2026-11-30 |
+| Serving deployment SHA | `0e3a8182927185e8cc72c8ae11cd10e822bb94bb` | VERIFIED | Runtime-health read-back, 2026-11-30 |
 | Supabase project | `iwsbjudahtjyigecymzd` / `chamah-manager-preview` | VERIFIED ISOLATED CANDIDATE | Supabase project read-back; distinct project/org/host from Production, 2026-11-23 |
 | Business-data use | Allowed only through Preview target after Director access and backfill authorization checks | VERIFIED MAPPING / OPERATIONS PENDING | Vercel Preview target metadata, Supabase project read-back, 2026-11-23 |
 
@@ -89,8 +89,8 @@ Verification date for entries below: `2026-11-30`.
 | Canonical endpoint | `https://chamah-director-preview.vercel.app/api/mcp` | VERIFIED | Preview routing and runtime contract |
 | Compatibility endpoint | `https://chamah-director-preview.vercel.app/api/mcp-operational-workspace` | COMPATIBILITY ONLY | Same handler; not a separate connector identity |
 | Vercel project | `prj_TLJVhQfA8oTkM5MCqfehqmBfVGwy` | VERIFIED | Preview deployment evidence |
-| Deployment | `dpl_4CYtYbJb7QxqF1UCkhFjmaureHAC` | VERIFIED | Active canonical alias assignment and READY deployment, 2026-11-30 |
-| Runtime commit | `06750b239d673670f035ad32ad3cdd9dc596c95c` | VERIFIED | Clean release-worktree deployment and runtime-health read-back, 2026-11-30 |
+| Deployment | `dpl_9UYdY7L3GHrwY7JhuUyhPrCKieQv` | VERIFIED | Active canonical alias assignment and READY deployment, 2026-11-30 |
+| Runtime commit | `0e3a8182927185e8cc72c8ae11cd10e822bb94bb` | VERIFIED | Clean release-worktree deployment and runtime-health read-back, 2026-11-30 |
 | Supabase project | `iwsbjudahtjyigecymzd` | VERIFIED CONFIGURATION | Preview environment evidence |
 | Database fix | `20261122200000_preview_digest_qualified_staging_fix` applied | VERIFIED | Qualified `extensions.digest(convert_to(...,'UTF8'),'sha256')`; live SQL read-back, 2026-11-22 |
 | Canonical lineage migration | `20261123185627_canonical_lineage_and_query_resolver` applied | VERIFIED PREVIEW ONLY | Supabase migration read-back, 2026-11-23 |
