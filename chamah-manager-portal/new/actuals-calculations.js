@@ -200,5 +200,75 @@ export function resolveBudgetActuals({ sources = [], employeeAllocations = [], d
   };
 }
 
+// Analytical-only allocation for a role shared by configured daycares. The
+// source payroll fact remains canonical once; largest-remainder cents make the
+// reporting allocation deterministic and exactly reconciling.
+export function allocateSharedRolePayroll({ payrollRows = [], roleRows = [], occupancyRows = [], rule } = {}) {
+  if (!rule || rule.lifecycle_status === 'ARCHIVED') return { status: 'NOT_CONFIGURED', allocations: [], issues: [] };
+  const eligible = [...new Set(rule.eligible_daycare_codes || [])];
+  const excluded = new Set(rule.excluded_daycare_codes || []);
+  const issues = [];
+  const allocations = [];
+  let sourceCents = 0;
+  for (const payroll of payrollRows) {
+    const month = monthKey(payroll.payroll_month || payroll.reporting_month);
+    const employeeId = payroll.employee_id;
+    const roles = roleRows.filter((row) => row.employee_id === employeeId && inMonthRange(month, row.effective_from, row.effective_to));
+    const primary = roles.filter((row) => row.is_primary === true);
+    const candidates = primary.length ? primary : roles;
+    if (candidates.length !== 1) {
+      issues.push({ code: candidates.length ? 'AMBIGUOUS_EFFECTIVE_ROLE' : 'MISSING_EFFECTIVE_ROLE', payroll_record_id: payroll.payroll_record_id, month });
+      continue;
+    }
+    if (candidates[0].role_code !== rule.role_code) continue;
+    sourceCents += Math.round(numberValue(payroll.employer_cost ?? payroll.amount) * 100);
+    const evidence = occupancyRows.filter((row) => monthKey(row.reporting_month) === month && eligible.includes(row.daycare_code) && !excluded.has(row.daycare_code));
+    const byDaycare = new Map();
+    evidence.forEach((row) => byDaycare.set(row.daycare_code, (byDaycare.get(row.daycare_code) || 0) + numberValue(row.children_count)));
+    if (eligible.some((code) => excluded.has(code) || !byDaycare.has(code)) || byDaycare.size !== eligible.length) {
+      issues.push({ code: 'MISSING_OR_AMBIGUOUS_OCCUPANCY', payroll_record_id: payroll.payroll_record_id, month });
+      continue;
+    }
+    const totalOccupancy = eligible.reduce((sum, code) => sum + byDaycare.get(code), 0);
+    if (totalOccupancy <= 0) {
+      issues.push({ code: 'NO_ELIGIBLE_OCCUPANCY', payroll_record_id: payroll.payroll_record_id, month });
+      continue;
+    }
+    const totalCents = Math.round(numberValue(payroll.employer_cost ?? payroll.amount) * 100);
+    const ranked = eligible.map((code) => {
+      const exact = totalCents * byDaycare.get(code) / totalOccupancy;
+      return { code, children_count: byDaycare.get(code), cents: Math.floor(exact), fraction: exact - Math.floor(exact) };
+    });
+    let remainder = totalCents - ranked.reduce((sum, row) => sum + row.cents, 0);
+    [...ranked].sort((a, b) => b.fraction - a.fraction || a.code.localeCompare(b.code)).forEach((row) => { if (remainder > 0) { row.cents += 1; remainder -= 1; } });
+    ranked.forEach((row) => allocations.push({ payroll_record_id: payroll.payroll_record_id, employee_id: employeeId, reporting_month: month, daycare_code: row.code, children_count: row.children_count, eligible_occupancy: totalOccupancy, amount: row.cents / 100, analytical_only: true, role_code: rule.role_code }));
+  }
+  return { status: issues.length ? (allocations.length ? 'PARTIAL' : 'HOLD') : 'ALLOCATED', allocations, issues, sourceTotal: sourceCents / 100, allocatedTotal: moneyValue(allocations.reduce((sum, row) => sum + row.amount, 0)) };
+}
+
+export function recognizeAnnualExpense({ annualAmount = 0, method, month, schoolYearStart, designatedMonth, actualChargeMonth, approvedChargeMonth } = {}) {
+  const target = monthKey(month);
+  const annualCents = Math.round(numberValue(annualAmount) * 100);
+  if (!target || !method) return { status: 'INVALID', recognizedAmount: 0 };
+  if (method === 'MONTHLY_PRORATA') {
+    const startMonth = monthKey(schoolYearStart);
+    if (!startMonth) return { status: 'MISSING_RECOGNITION_PERIOD', recognizedAmount: 0 };
+    const start = new Date(`${startMonth}-01T00:00:00Z`);
+    const current = new Date(`${target}-01T00:00:00Z`);
+    const index = (current.getUTCFullYear() - start.getUTCFullYear()) * 12 + current.getUTCMonth() - start.getUTCMonth();
+    if (index < 0 || index > 11) return { status: 'OUTSIDE_PERIOD', recognizedAmount: 0 };
+    const base = Math.floor(annualCents / 12);
+    return { status: 'RECOGNIZED', recognizedAmount: (base + (index < annualCents - base * 12 ? 1 : 0)) / 100 };
+  }
+  if (method === 'DESIGNATED_MONTH') return { status: Number(target.slice(5, 7)) === Number(designatedMonth) ? 'RECOGNIZED' : 'NOT_THIS_MONTH', recognizedAmount: Number(target.slice(5, 7)) === Number(designatedMonth) ? annualCents / 100 : 0 };
+  if (method === 'ACTUAL_OR_APPROVED_CHARGE_MONTH') {
+    const chargeMonth = monthKey(actualChargeMonth || approvedChargeMonth);
+    if (!chargeMonth) return { status: 'PENDING_RECOGNITION_MONTH', recognizedAmount: 0 };
+    return { status: chargeMonth === target ? 'RECOGNIZED' : 'NOT_THIS_MONTH', recognizedAmount: chargeMonth === target ? annualCents / 100 : 0, chargeMonth };
+  }
+  if (method === 'ANNUAL_INFORMATION_ONLY') return { status: 'ANNUAL_INFORMATION_ONLY', recognizedAmount: 0 };
+  return { status: 'INVALID_METHOD', recognizedAmount: 0 };
+}
+
 const moneyValue = (value) => Math.round((numberValue(value) + Number.EPSILON) * 100) / 100;
 const inMonthRange = (month, from, to) => (!from || month >= monthKey(from)) && (!to || month <= monthKey(to));
