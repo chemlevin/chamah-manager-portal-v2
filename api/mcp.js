@@ -12,13 +12,14 @@ const API_KEY = process.env.CHAMAH_SUPABASE_PUBLISHABLE_KEY;
 const MCP_ORIGIN = configuredOrigin();
 const AUTH_SERVER = RUNTIME.issuer;
 const PROTOCOL_VERSION = '2025-03-26';
-const SERVER_VERSION = '1.7.0';
+const SERVER_VERSION = '1.9.0';
 const CONTRACT_VERSION = '1.0.0';
 const MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES = 300000;
 const DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS = 10000;
 const OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS = 120000;
 const BASE_TOOLS = [
   {name:'get_profile',description:'Return the authenticated profile and non-sensitive server-resolved role classification represented by this connection',inputSchema:{type:'object',properties:{},additionalProperties:false},outputSchema:{type:'object',properties:{id:{type:'string'},name:{type:'string'},email:{type:'string'},nickname:{type:'string'},role_classification:{type:'string',enum:['DIRECTOR','MANAGER']}},required:['id','role_classification'],additionalProperties:false},_meta:{'openai/profile':true}},
+  {name:'get_bank_report_preparation_policy',description:'Read the active Director-only BANK_REPORT/PREPARATION policy. This tool does not approve or commit changes.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'propose_supplier_bank_detail',description:'Propose an idempotent supplier bank-account change',inputSchema:{type:'object',properties:{supplier_id:{type:'string'},bank_detail:{type:'object'},idempotency_key:{type:'string'}},required:['supplier_id','bank_detail','idempotency_key'],additionalProperties:false}},
   {name:'request_supplier_bank_verification_approval',description:'Approve an exact supplier bank verification decision',inputSchema:{type:'object',properties:{supplier_bank_detail_id:{type:'string'},decision:{type:'string',enum:['VERIFIED','REJECTED']},expected_row_version:{type:'integer'},note:{type:'string'},reason:{type:'string'}},required:['supplier_bank_detail_id','decision','expected_row_version','note','reason'],additionalProperties:false}},
   {name:'verify_supplier_bank_detail',description:'Execute an approved supplier bank verification decision',inputSchema:{type:'object',properties:{supplier_bank_detail_id:{type:'string'},decision:{type:'string',enum:['VERIFIED','REJECTED']},expected_row_version:{type:'integer'},approval_id:{type:'string'},note:{type:'string'}},required:['supplier_bank_detail_id','decision','expected_row_version','approval_id','note'],additionalProperties:false}},
@@ -43,6 +44,26 @@ const BASE_TOOLS = [
   {name:'analyze_suppliers_payments',description:'Analyze supplier and payment quality',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'list_policies',description:'List published organizational policies visible to the authenticated user',inputSchema:{type:'object',properties:{search:{type:'string',maxLength:120}},additionalProperties:false}},
   {name:'read_policy',description:'Read the published version of an authorized policy (never drafts)',inputSchema:{type:'object',properties:{document_id:{type:'string',format:'uuid'}},required:['document_id'],additionalProperties:false}},
+  {name:'list_calculation_rules',description:'List governed rule versions with truthful stored, applicable, implemented and enforced status',inputSchema:{type:'object',properties:{rule_type:{type:'string'},lifecycle_status:{type:'string'}},additionalProperties:false}},
+  {name:'get_budget_actuals',description:'Resolve canonical multi-source budget actual expenses, payments, and separate Rule 42 analytical allocations without double counting',inputSchema:{type:'object',properties:{from_month:{type:'string',format:'date'},to_month:{type:'string',format:'date'}},required:['from_month','to_month'],additionalProperties:false}},
+  {name:'preview_employee_budget_allocation',description:'Stage and preview an effective-dated recurring employee employer-cost allocation with provenance and an immutable digest; creates no canonical allocation',inputSchema:{type:'object',properties:{employee_id:{type:'string',format:'uuid'},allocation_unit_id:{type:'string',format:'uuid'},budget_category_id:{type:'string',format:'uuid'},allocation_percent:{type:'number',exclusiveMinimum:0,maximum:100},effective_from:{type:'string',format:'date'},effective_to:{type:['string','null'],format:'date'},source_provenance:{type:'object'},idempotency_key:{type:'string',minLength:8,maxLength:200}},required:['employee_id','allocation_unit_id','budget_category_id','allocation_percent','effective_from','source_provenance','idempotency_key'],additionalProperties:false}},
+  {name:'request_employee_budget_allocation_approval',description:'Create Director approval bound to the exact unchanged employee-allocation Preview digest',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
+  {name:'commit_employee_budget_allocation',description:'Atomically commit an approved employee allocation with optimistic concurrency and audit evidence',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},approval_id:{type:'string',format:'uuid'},expected_row_version:{type:'integer',minimum:1}},required:['batch_id','approval_id','expected_row_version'],additionalProperties:false}},
+  {name:'get_employee_budget_allocation_batch',description:'Read back the exact employee-allocation Preview, approval, committed allocation, digest, provenance, and audit-bound identifiers',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'}},required:['batch_id'],additionalProperties:false}},
+  {name:'read_calculation_rule',description:'Read the complete immutable version chain for one stable rule key, including relationships, structured diffs and Preview/Approval/Commit references',inputSchema:{type:'object',properties:{rule_key:{type:'string',format:'uuid'},version:{type:'integer',minimum:1}},required:['rule_key'],additionalProperties:false}},
+  {name:'preview_calculation_rule',description:'Validate and preview a new immutable rule or an amendment with reason, summary and server-computed structured diff; no rule is committed',inputSchema:{type:'object',properties:{payload:{type:'object'},idempotency_key:{type:'string',minLength:8,maxLength:160}},required:['payload','idempotency_key'],additionalProperties:false}},
+  {name:'request_calculation_rule_approval',description:'Create Director approval bound to the exact unchanged rule Preview digest and expected version',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
+  {name:'commit_calculation_rule',description:'Atomically commit an approved immutable rule version under the same rule_key and rule number, preserving the prior version and unchanged applicability',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},approval_id:{type:'string',format:'uuid'},expected_batch_version:{type:'integer',minimum:1}},required:['batch_id','approval_id','expected_batch_version'],additionalProperties:false}},
+  {name:'get_calculation_rule_batch',description:'Read the exact rule Preview, approval, commit, applicability and read-back evidence',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'}},required:['batch_id'],additionalProperties:false}},
+  {name:'preview_rule_applicability',description:'Preview a separately versioned applicability scope, including a zero-condition network-wide scope',inputSchema:{type:'object',properties:{payload:{type:'object'},idempotency_key:{type:'string',minLength:8,maxLength:160}},required:['payload','idempotency_key'],additionalProperties:false}},
+  {name:'request_rule_applicability_approval',description:'Approve the exact applicability Preview digest and expected versions',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
+  {name:'commit_rule_applicability',description:'Atomically activate the separately approved applicability version',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},approval_id:{type:'string',format:'uuid'},expected_batch_version:{type:'integer',minimum:1}},required:['batch_id','approval_id','expected_batch_version'],additionalProperties:false}},
+  {name:'preview_rule_override',description:'Preview a one-result Director adjustment preserving original output and exact runtime scope',inputSchema:{type:'object',properties:{payload:{type:'object'},idempotency_key:{type:'string',minLength:8,maxLength:160}},required:['payload','idempotency_key'],additionalProperties:false}},
+  {name:'request_rule_override_approval',description:'Approve an exact justified override digest',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},reason:{type:'string',minLength:3,maxLength:500}},required:['batch_id','reason'],additionalProperties:false}},
+  {name:'commit_rule_override',description:'Commit an approved override for exactly one unchanged calculation result',inputSchema:{type:'object',properties:{batch_id:{type:'string',format:'uuid'},approval_id:{type:'string',format:'uuid'},expected_batch_version:{type:'integer',minimum:1}},required:['batch_id','approval_id','expected_batch_version'],additionalProperties:false}},
+  {name:'read_calculation_result',description:'Read original, adjusted and final output with exact rule, applicability, input and evidence references',inputSchema:{type:'object',properties:{calculation_result_id:{type:'string',format:'uuid'}},required:['calculation_result_id'],additionalProperties:false}},
+  {name:'resolve_calculation_rule',description:'Resolve one approved rule for an effective date and canonical runtime context; fail closed on missing, ambiguous or unsupported rules',inputSchema:{type:'object',properties:{rule_type:{type:'string'},effective_date:{type:'string',format:'date'},runtime_context:{type:'object'}},required:['rule_type','effective_date','runtime_context'],additionalProperties:false}},
+  {name:'execute_calculation_rule',description:'Resolve and execute an implemented governed staffing or budget handler and retain traceable input/result evidence',inputSchema:{type:'object',properties:{rule_type:{type:'string'},effective_date:{type:'string',format:'date'},runtime_context:{type:'object'},inputs:{type:'object'},input_source_evidence:{type:'object'},result_mode:{type:'string',enum:['CURRENT_RECALCULATION','HISTORICAL_LOCKED']}},required:['rule_type','effective_date','runtime_context','inputs','input_source_evidence'],additionalProperties:false}},
   {name:'list_daycares',description:'List daycares visible to the authenticated user',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'staff_by_daycare',description:'List employees assigned to an authorized daycare',inputSchema:{type:'object',properties:{daycare_id:{type:'string',format:'uuid'}},required:['daycare_id'],additionalProperties:false}},
   {name:'search_daycares',description:'Search canonical daycare records with versions for conflict-safe updates',inputSchema:{type:'object',properties:{search:{type:'string',maxLength:120},limit:{type:'integer',minimum:1,maximum:100},offset:{type:'integer',minimum:0}},additionalProperties:false}},
@@ -220,7 +241,7 @@ module.exports=async function handler(req,res){
  if(typeof m==='string'){try{m=JSON.parse(m)}catch{return send(res,400,error(null,-32700,'Parse error'));}}
  if(!m||Array.isArray(m)||typeof m!=='object'||m.jsonrpc!=='2.0'||typeof m.method!=='string')return send(res,400,error(m?.id??null,-32600,'Invalid request'));
  const requestSize=JSON.stringify(m).length;
- if(requestSize>(['upload_policy_file','upload_payment_document','enqueue_bank_statement_import','preview_operational_changes'].includes(m?.params?.name)?4300000:12000))return send(res,413,error(m.id??null,-32600,'Request too large'));
+ if(requestSize>(['upload_policy_file','upload_payment_document','enqueue_bank_statement_import','preview_operational_changes','register_source_evidence_bundle'].includes(m?.params?.name)?4300000:12000))return send(res,413,error(m.id??null,-32600,'Request too large'));
  if(m.id===undefined)return res.status(202).end();
  const id=m.id;
  // Streamable HTTP has no reliable notification channel to connected clients.
@@ -229,7 +250,10 @@ module.exports=async function handler(req,res){
  if(m.method==='ping')return send(res,200,{jsonrpc:'2.0',id,result:{}});
  if(m.method==='tools/list')return send(res,200,{jsonrpc:'2.0',id,result:{tools:availableTools}});
  if(m.method!=='tools/call')return send(res,200,error(id,-32601,'Method not found'));
- const name=m.params?.name,args=m.params?.arguments||{};
+ // Some MCP gateways normalize tool inputs under `input` or `args` instead
+ // of the JSON-RPC `arguments` member. Accept those equivalent envelopes at
+ // the adapter boundary, while retaining the exact per-tool validation below.
+ const name=m.params?.name,args=m.params?.arguments??m.params?.input??m.params?.args??{};
  if(!availableTools.some(t=>t.name===name)||!args||typeof args!=='object'||Array.isArray(args))return send(res,200,error(id,-32602,'Invalid or unauthorized tool'));
  if(name==='get_profile'){
   if(Object.keys(args).length)return send(res,200,error(id,-32602,'Unexpected arguments'));
@@ -303,6 +327,66 @@ module.exports=async function handler(req,res){
  case 'read_policy':
   if(Object.keys(args).length!==1||!UUID.test(args.document_id||''))return send(res,200,error(id,-32602,'Invalid document ID'));
   rpc='portal_mcp_read_policy';params={p_document_id:args.document_id};break;
+ case 'list_calculation_rules':
+  if(Object.keys(args).some(k=>!['rule_type','lifecycle_status'].includes(k))||(args.rule_type!==undefined&&(typeof args.rule_type!=='string'||args.rule_type.length>80))||(args.lifecycle_status!==undefined&&!['DRAFT','APPROVED','ACTIVE','REPLACED','RETIRED'].includes(args.lifecycle_status)))return send(res,200,error(id,-32602,'Invalid rule filters'));
+  rpc='portal_mcp_list_calculation_rules';params={p_rule_type:args.rule_type||null,p_lifecycle_status:args.lifecycle_status||null};break;
+ case 'get_budget_actuals':
+  if(Object.keys(args).length!==2||typeof args.from_month!=='string'||typeof args.to_month!=='string'||Number.isNaN(Date.parse(args.from_month))||Number.isNaN(Date.parse(args.to_month)))return send(res,200,error(id,-32602,'Invalid budget actual month range'));
+  rpc='portal_mcp_budget_actuals';params={p_from_month:args.from_month,p_to_month:args.to_month};break;
+ case 'preview_employee_budget_allocation':
+  if(Object.keys(args).some(k=>!['employee_id','allocation_unit_id','budget_category_id','allocation_percent','effective_from','effective_to','source_provenance','idempotency_key'].includes(k))||!UUID.test(args.employee_id||'')||!UUID.test(args.allocation_unit_id||'')||!UUID.test(args.budget_category_id||'')||typeof args.allocation_percent!=='number'||args.allocation_percent<=0||args.allocation_percent>100||typeof args.effective_from!=='string'||Number.isNaN(Date.parse(args.effective_from))||(args.effective_to!==undefined&&args.effective_to!==null&&(typeof args.effective_to!=='string'||Number.isNaN(Date.parse(args.effective_to))))||!args.source_provenance||typeof args.source_provenance!=='object'||Array.isArray(args.source_provenance)||typeof args.idempotency_key!=='string'||args.idempotency_key.trim().length<8||args.idempotency_key.length>200)return send(res,200,error(id,-32602,'Invalid employee budget allocation Preview'));
+  rpc='portal_mcp_preview_employee_budget_allocation';params={p_employee_id:args.employee_id,p_allocation_unit_id:args.allocation_unit_id,p_budget_category_id:args.budget_category_id,p_percent:args.allocation_percent,p_effective_from:args.effective_from,p_effective_to:args.effective_to||null,p_source_provenance:args.source_provenance,p_idempotency_key:args.idempotency_key.trim()};break;
+ case 'request_employee_budget_allocation_approval':
+  if(Object.keys(args).length!==2||!UUID.test(args.batch_id||'')||typeof args.reason!=='string'||args.reason.trim().length<3||args.reason.length>500)return send(res,200,error(id,-32602,'Invalid employee allocation approval request'));
+  rpc='portal_mcp_request_employee_budget_allocation_approval';params={p_batch_id:args.batch_id,p_reason:args.reason.trim()};break;
+ case 'commit_employee_budget_allocation':
+  if(Object.keys(args).length!==3||!UUID.test(args.batch_id||'')||!UUID.test(args.approval_id||'')||!Number.isInteger(args.expected_row_version)||args.expected_row_version<1)return send(res,200,error(id,-32602,'Invalid employee allocation commit request'));
+  rpc='portal_mcp_commit_employee_budget_allocation';params={p_batch_id:args.batch_id,p_approval_id:args.approval_id,p_expected_row_version:args.expected_row_version};break;
+ case 'get_employee_budget_allocation_batch':
+  if(Object.keys(args).length!==1||!UUID.test(args.batch_id||''))return send(res,200,error(id,-32602,'Invalid employee allocation batch ID'));
+  rpc='portal_mcp_get_employee_budget_allocation_batch';params={p_batch_id:args.batch_id};break;
+ case 'read_calculation_rule':
+  if(Object.keys(args).some(k=>!['rule_key','version'].includes(k))||!UUID.test(args.rule_key||'')||(args.version!==undefined&&(!Number.isInteger(args.version)||args.version<1)))return send(res,200,error(id,-32602,'Invalid rule identity'));
+  rpc='portal_mcp_read_calculation_rule';params={p_rule_key:args.rule_key,p_version:args.version||null};break;
+ case 'preview_calculation_rule':
+  if(Object.keys(args).length!==2||!args.payload||typeof args.payload!=='object'||Array.isArray(args.payload)||typeof args.idempotency_key!=='string'||args.idempotency_key.trim().length<8||args.idempotency_key.length>160)return send(res,200,error(id,-32602,'Rule Preview requires one payload and an idempotency key'));
+  rpc='portal_mcp_preview_calculation_rule';params={p_payload:args.payload,p_idempotency_key:args.idempotency_key.trim()};break;
+ case 'request_calculation_rule_approval':
+  if(Object.keys(args).length!==2||!UUID.test(args.batch_id||'')||typeof args.reason!=='string'||args.reason.trim().length<3||args.reason.length>500)return send(res,200,error(id,-32602,'Invalid rule approval request'));
+  rpc='portal_mcp_request_calculation_rule_approval';params={p_batch_id:args.batch_id,p_reason:args.reason.trim()};break;
+ case 'commit_calculation_rule':
+  if(Object.keys(args).length!==3||!UUID.test(args.batch_id||'')||!UUID.test(args.approval_id||'')||!Number.isInteger(args.expected_batch_version)||args.expected_batch_version<1)return send(res,200,error(id,-32602,'Invalid rule commit'));
+  rpc='portal_mcp_commit_rule_instruction';params={p_batch_id:args.batch_id,p_approval_id:args.approval_id,p_expected_batch_version:args.expected_batch_version};break;
+ case 'get_calculation_rule_batch':
+  if(Object.keys(args).length!==1||!UUID.test(args.batch_id||''))return send(res,200,error(id,-32602,'Invalid rule batch'));
+  rpc='portal_mcp_get_calculation_rule_batch';params={p_batch_id:args.batch_id};break;
+ case 'preview_rule_applicability':
+  if(Object.keys(args).length!==2||!args.payload||typeof args.payload!=='object'||Array.isArray(args.payload)||typeof args.idempotency_key!=='string'||args.idempotency_key.trim().length<8)return send(res,200,error(id,-32602,'Invalid applicability Preview'));
+  rpc='portal_mcp_preview_rule_applicability';params={p_payload:args.payload,p_idempotency_key:args.idempotency_key.trim()};break;
+ case 'request_rule_applicability_approval':
+  if(Object.keys(args).length!==2||!UUID.test(args.batch_id||'')||typeof args.reason!=='string'||args.reason.trim().length<3)return send(res,200,error(id,-32602,'Invalid applicability approval'));
+  rpc='portal_mcp_request_rule_applicability_approval';params={p_batch_id:args.batch_id,p_reason:args.reason.trim()};break;
+ case 'commit_rule_applicability':
+  if(Object.keys(args).length!==3||!UUID.test(args.batch_id||'')||!UUID.test(args.approval_id||'')||!Number.isInteger(args.expected_batch_version))return send(res,200,error(id,-32602,'Invalid applicability commit'));
+  rpc='portal_mcp_commit_rule_applicability';params={p_batch_id:args.batch_id,p_approval_id:args.approval_id,p_expected_batch_version:args.expected_batch_version};break;
+ case 'preview_rule_override':
+  if(Object.keys(args).length!==2||!args.payload||typeof args.payload!=='object'||Array.isArray(args.payload)||typeof args.idempotency_key!=='string'||args.idempotency_key.trim().length<8)return send(res,200,error(id,-32602,'Invalid override Preview'));
+  rpc='portal_mcp_preview_rule_override';params={p_payload:args.payload,p_idempotency_key:args.idempotency_key.trim()};break;
+ case 'request_rule_override_approval':
+  if(Object.keys(args).length!==2||!UUID.test(args.batch_id||'')||typeof args.reason!=='string'||args.reason.trim().length<3)return send(res,200,error(id,-32602,'Invalid override approval'));
+  rpc='portal_mcp_request_rule_override_approval';params={p_batch_id:args.batch_id,p_reason:args.reason.trim()};break;
+ case 'commit_rule_override':
+  if(Object.keys(args).length!==3||!UUID.test(args.batch_id||'')||!UUID.test(args.approval_id||'')||!Number.isInteger(args.expected_batch_version))return send(res,200,error(id,-32602,'Invalid override commit'));
+  rpc='portal_mcp_commit_rule_override';params={p_batch_id:args.batch_id,p_approval_id:args.approval_id,p_expected_batch_version:args.expected_batch_version};break;
+ case 'read_calculation_result':
+  if(Object.keys(args).length!==1||!UUID.test(args.calculation_result_id||''))return send(res,200,error(id,-32602,'Invalid calculation result'));
+  rpc='portal_mcp_read_calculation_result';params={p_result_id:args.calculation_result_id};break;
+ case 'resolve_calculation_rule':
+  if(Object.keys(args).length!==3||typeof args.rule_type!=='string'||args.rule_type.length>80||typeof args.effective_date!=='string'||Number.isNaN(Date.parse(args.effective_date))||!args.runtime_context||typeof args.runtime_context!=='object'||Array.isArray(args.runtime_context))return send(res,200,error(id,-32602,'Invalid rule resolution request'));
+  rpc='portal_mcp_resolve_calculation_rule';params={p_rule_type:args.rule_type,p_effective_date:args.effective_date,p_runtime_context:args.runtime_context};break;
+ case 'execute_calculation_rule':
+  if(Object.keys(args).some(k=>!['rule_type','effective_date','runtime_context','inputs','input_source_evidence','result_mode'].includes(k))||typeof args.rule_type!=='string'||typeof args.effective_date!=='string'||Number.isNaN(Date.parse(args.effective_date))||!args.runtime_context||typeof args.runtime_context!=='object'||Array.isArray(args.runtime_context)||!args.inputs||typeof args.inputs!=='object'||Array.isArray(args.inputs)||!args.input_source_evidence||typeof args.input_source_evidence!=='object'||Array.isArray(args.input_source_evidence)||(args.result_mode!==undefined&&!['CURRENT_RECALCULATION','HISTORICAL_LOCKED'].includes(args.result_mode)))return send(res,200,error(id,-32602,'Invalid governed calculation request'));
+  rpc='portal_mcp_execute_calculation_rule';params={p_rule_type:args.rule_type,p_effective_date:args.effective_date,p_runtime_context:args.runtime_context,p_inputs:args.inputs,p_input_source_evidence:args.input_source_evidence,p_result_mode:args.result_mode||'CURRENT_RECALCULATION'};break;
  case 'list_daycares':
   if(Object.keys(args).length)return send(res,200,error(id,-32602,'Unexpected arguments'));
   rpc='portal_mcp_list_daycares';params={};break;
@@ -414,6 +498,10 @@ module.exports=async function handler(req,res){
   if(Object.keys(args).some(k=>!['task_id','operation_id','idempotency_key','source_batches','source_rows'].includes(k))||typeof args.task_id!=='string'||args.task_id.trim().length<8||args.task_id.length>200||!UUID.test(args.operation_id||'')||typeof args.idempotency_key!=='string'||args.idempotency_key.trim().length<8||args.idempotency_key.length>160||!Array.isArray(args.source_batches)||args.source_batches.length<1||args.source_batches.length>20||!Array.isArray(args.source_rows)||args.source_rows.length<1||args.source_rows.length>2000)return send(res,200,error(id,-32602,'Source evidence registration requires task, operation, idempotency key, source batches, and source rows'));
   if(args.source_batches.some(b=>!b||typeof b!=='object'||!b.source_batch_id||!b.source_file||!b.source_domain||!b.source_file_fingerprint)||args.source_rows.some(r=>!r||typeof r!=='object'||!r.source_batch_id||!Number.isInteger(r.source_row_number)||r.source_row_number<1||!r.row_fingerprint||r.original_payload===undefined))return send(res,200,error(id,-32602,'Every source batch and source row requires preserved identity, fingerprint, and payload'));
   rpc='portal_mcp_register_source_evidence';params={p_task_id:args.task_id.trim(),p_operation_id:args.operation_id,p_idempotency_key:args.idempotency_key.trim(),p_source_batches:args.source_batches,p_source_rows:args.source_rows};break;
+ case 'get_bank_report_preparation_policy':
+  if(!isDirector)return send(res,200,error(id,-32003,'Director authorization required'));
+  if(Object.keys(args).length)return send(res,200,error(id,-32602,'Unexpected arguments'));
+  rpc='portal_bank_report_preparation_policy';params={};break;
  case 'production_inventory_scan':
   if(!isDirector)return send(res,200,error(id,-32003,'Director authorization required'));
   if(Object.keys(args).length!==1||args.project_id!=='vyyfuaqmbxvfqgbfqooc')return send(res,200,error(id,-32602,'Invalid Production project'));

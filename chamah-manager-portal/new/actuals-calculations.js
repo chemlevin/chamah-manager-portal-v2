@@ -1,6 +1,46 @@
 const numberValue = (value) => Number(value || 0);
 const monthKey = (value) => String(value || '').slice(0, 7);
 
+const MONTHLY_BANK_FEE_UNITS = ['מחנה', 'מרכזי', 'סניף', 'אשקלון', 'נאות', 'גנון'];
+
+// Allocate one month's fee pool without mutating source transactions. The caller
+// supplies already-verified occupancy evidence; missing/unverified evidence holds
+// the month instead of inventing a denominator or silently under-allocating.
+export function allocateMonthlyBankFees({ feeRows = [], occupancyRows = [], month, effectiveFrom = '2026-09-01', units = MONTHLY_BANK_FEE_UNITS } = {}) {
+  const targetMonth = monthKey(month);
+  if (!targetMonth || `${targetMonth}-01` < effectiveFrom) return { status: 'NOT_APPLICABLE', month: targetMonth, allocations: [], sourceTransactions: [] };
+  const targetUnits = [...units];
+  const unitSet = new Set(targetUnits);
+  const unique = new Map();
+  (feeRows || []).filter((row) => monthKey(row.transaction_date || row.budget_month) === targetMonth).forEach((row) => {
+    const sourceId = row.source_fingerprint || row.bank_transaction_id || row.source_record_id;
+    if (!sourceId || unique.has(sourceId) || row.movement_type === 'INTERNAL' || row.movement_type === 'EXCLUDE') return;
+    const amount = numberValue(row.amount ?? row.debit_amount ?? row.allocation_amount);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    unique.set(sourceId, { sourceId, amount, bankAccountId: row.bank_account_id || null });
+  });
+  const evidence = new Map();
+  (occupancyRows || []).forEach((row) => {
+    const unit = row.unit_name || row.display_name || row.allocation_unit_name;
+    if (unitSet.has(unit) && row.verified === true && Number.isFinite(Number(row.children_count)) && Number(row.children_count) >= 0) evidence.set(unit, Number(row.children_count));
+  });
+  const missingUnits = targetUnits.filter((unit) => !evidence.has(unit));
+  const sourceTransactions = [...unique.values()];
+  const totalFees = sourceTransactions.reduce((sum, row) => sum + row.amount, 0);
+  if (missingUnits.length || evidence.size === 0) return { status: 'HOLD', reason: 'MISSING_OR_UNVERIFIED_OCCUPANCY', month: targetMonth, missingUnits, totalFees, allocations: [], sourceTransactions };
+  const totalChildren = targetUnits.reduce((sum, unit) => sum + evidence.get(unit), 0);
+  if (totalChildren <= 0) return { status: 'HOLD', reason: 'NO_VERIFIED_OCCUPANCY', month: targetMonth, missingUnits: [], totalFees, allocations: [], sourceTransactions };
+  const cents = Math.round(totalFees * 100);
+  let assigned = 0;
+  const allocations = targetUnits.map((unit, index) => {
+    const rawCents = cents * evidence.get(unit) / totalChildren;
+    const centsValue = index === targetUnits.length - 1 ? cents - assigned : Math.floor(rawCents);
+    assigned += centsValue;
+    return { unit_name: unit, children_count: evidence.get(unit), amount: centsValue / 100, ratio: evidence.get(unit) / totalChildren, month: targetMonth, source_transaction_ids: sourceTransactions.map((row) => row.sourceId) };
+  });
+  return { status: 'ALLOCATED', month: targetMonth, totalFees: cents / 100, totalChildren, allocations, sourceTransactions };
+}
+
 export const PAYROLL_CATEGORY_CODES = new Set(['CAT-PAYROLL-STAFF', 'CAT-PAYROLL-NONSTAFF']);
 
 export function bankActualEffect(row, category) {
@@ -93,3 +133,63 @@ export function categoryActuals({ bankRows = [], payrollRows = [] } = {}) {
   payrollRows.forEach((row) => add(row.budget_category_id, row.daycare_id, row.actual_amount));
   return values;
 }
+
+// Canonical multi-source actuals. A stable source identity may contribute at
+// most one canonical economic event. Analytical allocations (Rule 42) are
+// report-only and are intentionally excluded from organization totals.
+export function resolveBudgetActuals({ sources = [], employeeAllocations = [], reportingRules = [] } = {}) {
+  const issues = [];
+  const canonical = [];
+  const seen = new Set();
+  const activeEmployeeRules = (employeeAllocations || []).filter((rule) => rule.lifecycle_status !== 'ARCHIVED');
+
+  const add = (row) => {
+    const month = monthKey(row.reporting_month || row.month);
+    const economicEventType = row.economic_event_type || 'ACTUAL_EXPENSE';
+    const identity = `${row.source_type_code}|${row.source_record_id}|${row.source_version || '1'}|${economicEventType}`;
+    if (!month || !row.source_type_code || !row.source_record_id) {
+      issues.push({ code: 'ACTUAL_ATTRIBUTION_INCOMPLETE', identity, row });
+      return;
+    }
+    if (!row.allocation_unit_id || !row.budget_category_id) issues.push({ code: 'ACTUAL_UNCLASSIFIED', identity, row });
+    if (seen.has(identity)) {
+      issues.push({ code: 'DUPLICATE_ACTUAL_SOURCE', identity });
+      return;
+    }
+    seen.add(identity);
+    canonical.push({ ...row, reporting_month: month, economic_event_type: economicEventType, amount: moneyValue(row.amount), analytical_only: false });
+  };
+
+  (sources || []).forEach((source) => {
+    if (source.source_type_code !== 'PAYROLL' || source.allocation_unit_id) return add(source);
+    const month = monthKey(source.reporting_month || source.month);
+    const rules = activeEmployeeRules.filter((rule) => rule.employee_id === source.employee_id && inMonthRange(month, rule.effective_from, rule.effective_to));
+    const percent = rules.reduce((sum, rule) => sum + numberValue(rule.allocation_percent), 0);
+    if (!rules.length) {
+      return add({ ...source, allocation_unit_id: source.default_allocation_unit_id || null, daycare_id: source.default_daycare_id || null, budget_category_id: source.default_budget_category_id || null, attribution_status: source.default_allocation_unit_id && source.default_budget_category_id ? 'DEFAULT_EXISTING_ATTRIBUTION' : 'UNCLASSIFIED_DEFAULT_ATTRIBUTION' });
+    }
+    rules.forEach((rule) => add({ ...source, source_record_id: `${source.source_record_id}:${rule.employee_budget_allocation_id || rule.budget_category_id}`, allocation_unit_id: rule.allocation_unit_id, daycare_id: rule.daycare_id || null, budget_category_id: rule.budget_category_id, amount: moneyValue(numberValue(source.amount) * numberValue(rule.allocation_percent) / 100) }));
+    if (percent < 100) {
+      issues.push({ code: 'PAYROLL_ALLOCATION_INCOMPLETE', source_record_id: source.source_record_id, reporting_month: month, allocation_percent: percent });
+      add({ ...source, source_record_id: `${source.source_record_id}:RECURRING-RESIDUAL`, allocation_unit_id: source.default_allocation_unit_id || null, daycare_id: source.default_daycare_id || null, budget_category_id: null, amount: moneyValue(numberValue(source.amount) * (100 - percent) / 100), attribution_status: 'UNCLASSIFIED_PARTIAL_RECURRING' });
+    }
+  });
+
+  const analytical = [];
+  canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE').forEach((row) => {
+    reportingRules.filter((rule) => rule.lifecycle_status !== 'ARCHIVED' && rule.owner_allocation_unit_id === row.allocation_unit_id && (!rule.source_type_code || rule.source_type_code === row.source_type_code) && (!rule.budget_category_id || rule.budget_category_id === row.budget_category_id) && inMonthRange(row.reporting_month, rule.effective_from, rule.effective_to)).forEach((rule) => {
+      analytical.push({ ...row, source_record_id: `${row.source_record_id}:RULE42:${rule.budget_expense_reporting_rule_id || rule.target_allocation_unit_id}`, allocation_unit_id: rule.target_allocation_unit_id, daycare_id: rule.target_daycare_id || null, amount: moneyValue(row.amount * numberValue(rule.allocation_percent) / 100), analytical_only: true, reporting_rule_number: 42 });
+    });
+  });
+
+  return {
+    canonicalRows: canonical,
+    analyticalRows: analytical,
+    issues,
+    actualExpenseTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'ACTUAL_EXPENSE').reduce((sum, row) => sum + row.amount, 0)),
+    paymentTotal: moneyValue(canonical.filter((row) => row.economic_event_type === 'PAYMENT').reduce((sum, row) => sum + row.amount, 0)),
+  };
+}
+
+const moneyValue = (value) => Math.round((numberValue(value) + Number.EPSILON) * 100) / 100;
+const inMonthRange = (month, from, to) => (!from || month >= monthKey(from)) && (!to || month <= monthKey(to));
