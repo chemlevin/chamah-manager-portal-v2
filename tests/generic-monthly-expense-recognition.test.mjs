@@ -6,6 +6,8 @@ import { allocateSharedRolePayroll, recognizeAnnualExpense } from '../chamah-man
 const migration = fs.readFileSync(new URL('../supabase/migrations/20261130151136_generic_monthly_expense_recognition.sql', import.meta.url), 'utf8');
 const historicalRepair = fs.readFileSync(new URL('../supabase/migrations/20261130175014_historical_expense_recognition_effective_dates.sql', import.meta.url), 'utf8');
 const missingQuantityRepair = fs.readFileSync(new URL('../supabase/migrations/20261130175306_expense_recognition_missing_quantity_fail_closed.sql', import.meta.url), 'utf8');
+const roleAmbiguityRepair = fs.readFileSync(new URL('../supabase/migrations/20261130180259_shared_payroll_role_column_ambiguity_fix.sql', import.meta.url), 'utf8');
+const nullOpeningDateRepair = fs.readFileSync(new URL('../supabase/migrations/20261130180349_expense_report_null_daycare_open_date_fix.sql', import.meta.url), 'utf8');
 const mcp = fs.readFileSync(new URL('../api/mcp.js', import.meta.url), 'utf8');
 
 const rule = { lifecycle_status: 'ACTIVE', role_code: 'ROLE-INSTRUCTOR', eligible_daycare_codes: ['DC-MAHANE','DC-MERKAZI','DC-SNIF','DC-NEOT','DC-GANON'], excluded_daycare_codes: ['DC-ASHKELON'] };
@@ -65,6 +67,9 @@ test('historical reporting uses effective dates and missing quantities fail clos
   assert.match(historicalRepair, /position\(\$\$ce\.status='ACTIVE'\$\$ in revised\)>0/);
   assert.match(missingQuantityRepair, /case when count\(ce\.\*\)=0 then null/);
   assert.match(missingQuantityRepair, /case when c\.quantity is null then null/);
+  assert.match(roleAmbiguityRepair, /r\.target_category_code/);
+  assert.match(roleAmbiguityRepair, /position\(\$\$select rr\.\*,r\.\*,\$\$ in revised\)>0/);
+  assert.match(nullOpeningDateRepair, /d\.opened_on is null or d\.opened_on<=/);
 });
 
 test('Production MCP exposes the generic monthly expense report', () => {
