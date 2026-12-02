@@ -6389,3 +6389,22 @@ Preview URL: None
 Production URL (if deployed): None
 Blockers: Canonical `chamah-portal.vercel.app` ownership/read-back is externally blocked: project-domain lookup returned 404 and apex project-domain lookup returned 403 for the connected Vercel scope. The temporary `.track136-release` project is confirmed `live:false`, serves only its own domains, and is not the Production alias; no supported project-delete capability is available. No connector refresh is required for BACKWARD_COMPATIBLE contract 1.0.0.
 Next recommended TRACK: Vercel owner grants access to the domain-owning scope and provides the supported cleanup path for `.track136-release`; no application or database work remains.
+
+# TRACK137 — Operational Preview concurrency repair (2026-12-02)
+
+TRACK: TRACK137
+Status: COMPLETE
+Summary: Restored the shared optimistic-concurrency and identity-matching gate in operational Preview so stale explicit updates are rejected before Director approval instead of only at Commit.
+Root cause: TRACK131/TRACK133 replaced `private.portal_mcp_match_operational_row_v2(jsonb)` for payroll normalization. Its non-payroll branch returned the source row unchanged, bypassing the explicit-record `row_version` validation and the TRACK130 child identity matcher. Commit correctly retained its independent concurrency check, which caused the recurring post-approval rejection.
+Files changed: `supabase/migrations/20261202090000_track137_operational_preview_concurrency_repair.sql`; `tests/track137-operational-preview-concurrency.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Replaced one private SECURITY DEFINER matcher in Production project `vyyfuaqmbxvfqgbfqooc`; restored explicit-record version validation, child national-ID/source-row matching, generic stable-key matching, and existing payroll normalization. No canonical business rows changed.
+Migrations: `track137_operational_preview_concurrency_repair` applied and recorded in Production.
+Edge Functions: None.
+Tests: 77 Node tests passed; migration preflight passed with 116 ordered migrations; MCP contract gate passed as BACKWARD_COMPATIBLE. Live Production Preview with stale version 1 returned `CONFLICTS / STALE_ROW_VERSION` in batch `c602e0a7-f9af-4d0b-bf71-c8c25094b938`, with no approval or Commit. Live Preview with current version 2 returned `READY / SKIP` in batch `c88d0fce-ba92-4d0b-959f-9d8618f5cf11`, also without approval or Commit.
+Production impact: Preview now blocks stale rows before approval. Protected canonical counts remained children 439, child charge components 1,981, billing records 1,279, collection receipts 1,191, payroll records 264, and bank transactions 247.
+Commit SHA: migration `c076a9d6efa663e6feb71ae458bb3b2a496bc075`; regression test `e476499eaf6e8af033e7737616d8c1e8dbdbbaf2`.
+Branch: `codex/track137-operational-preview-concurrency`.
+Preview URL: None.
+Production URL (if deployed): Database-only migration; no frontend deployment.
+Blockers: None.
+Next recommended TRACK: None.
