@@ -6,14 +6,14 @@ This is the only authoritative current-runtime identity registry. All other docu
 
 Status values: `VERIFIED`, `UNKNOWN`, `BLOCKED`, `STALE`.
 
-Verification date for entries below: `2026-12-02`.
+Verification date for entries below: `2026-12-03`.
 
 ## Repository
 
 | Field | Value | Status | Evidence |
 |---|---|---|---|
 | Active branch | `codex/oauth-canonical-host` | VERIFIED | Git inspection, 2026-11-21 |
-| Active deployed implementation commit | `45b794856c6798aefee97a1b9dc89a289f3f9c11` | VERIFIED | Git inspection, remote branch push, runtime-health, and deployed source inspection, 2026-12-02 |
+| Active deployed implementation commit | `5bfaa8869617c0236a3765b69fc75fbdb3f52f14` | VERIFIED | Canonical alias and Vercel Production deployment inspection, 2026-12-03 |
 | Working tree | Dirty | VERIFIED | Git inspection, 2026-11-21 |
 
 ## Production
@@ -23,11 +23,11 @@ Verification date for entries below: `2026-12-02`.
 | Vercel project | `chamah-portal` | VERIFIED | Vercel read-only evidence, 2026-11-21 |
 | Vercel project ID | `prj_6IND7ee2E9s3KispBh6iBDWwQo6X` | VERIFIED | Vercel read-only evidence, 2026-11-21 |
 | Canonical alias | `https://chamah-portal.vercel.app` | VERIFIED | Vercel read-only evidence, 2026-11-21 |
-| READY deployment | `dpl_FvFyLSMjRvCSnKACALwDgJ1YccYo` | VERIFIED | `chamah-portal.vercel.app` alias read-back and Vercel deployment inspection, 2026-12-02 |
-| Serving deployment SHA | `45b794856c6798aefee97a1b9dc89a289f3f9c11` | VERIFIED | Runtime-health read-back, clean commit archive deployment, and deployed source inspection, 2026-12-02 |
+| READY deployment | `dpl_FU3tX267H4sNpZZxqq8qNn6y3H2w` | VERIFIED | `chamah-portal.vercel.app` alias read-back and Vercel deployment inspection, 2026-12-03 |
+| Serving deployment SHA | `5bfaa8869617c0236a3765b69fc75fbdb3f52f14` | VERIFIED | Canonical alias and Vercel Production deployment metadata, 2026-12-03 |
 | Supabase project | `vyyfuaqmbxvfqgbfqooc` / `chamah-manager` | VERIFIED CONFIGURATION | Vercel Production environment metadata and Supabase project read-back, 2026-11-23 |
 | Edge Function versions | Not established in this registry | UNKNOWN | Requires Production inspection |
-| MCP origin/catalog | `https://chamah-portal.vercel.app/api/mcp`; MCP 1.12.0 adds governed bank source registration while retaining the existing workflows | VERIFIED DEPLOYED ARTIFACT / CURRENT CONNECTOR CATALOG MAY REQUIRE REFRESH | Runtime-health, deployed `api/mcp.js` source inspection, authenticated Production catalog, and Production RPC canary, 2026-12-02 |
+| MCP origin/catalog | `https://chamah-portal.vercel.app/api/mcp`; authenticated Director catalog exposes the governed operational Preview → Approval → Commit → Read-back workflow and bank allocation dimensions | VERIFIED LIVE | Canonical endpoint 405 bearer challenge, authenticated Production profile/catalog, and OAuth metadata read-back, 2026-12-03 |
 | OAuth issuer | `https://vyyfuaqmbxvfqgbfqooc.supabase.co/auth/v1` | VERIFIED CONFIGURATION | Production runtime contract and authenticated live connector, 2026-11-29 |
 
 ## Code Preview
