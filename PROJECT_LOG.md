@@ -6290,7 +6290,7 @@ Migrations: `20261117100000_track132_commit_rpc_mapping_fix.sql` prepared, not a
 Edge Functions: None.
 Tests: `node --test tests/track132-operational-import-contract.test.mjs` passed 4/4; migration preflight passed; `git diff --check` passed. Live Production reproduction was attempted through Chamah Daycare 0.0.2 but the connector returned `Session terminated` before the RPC call reached the batch.
 Production impact: None; no child data, approvals, or canonical records changed.
-Commit SHA: Pending.
+Commit SHA: `5c90597` (implementation; completion documentation commit follows this entry).
 Branch: `codex/track121-oauth-login-resume`.
 Preview URL: None.
 Production URL (if deployed): `https://chamah-portal.vercel.app` — not changed.
