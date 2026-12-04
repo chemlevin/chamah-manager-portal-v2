@@ -38,13 +38,22 @@ function redirectToPortalLogin(){
  login.searchParams.set('oauth_resume',resume.href);
  location.replace(login.href);
 }
-function navigateToOAuthCallback(redirectUrl){
+function navigateToOAuthCallback(redirectUrl,source='unknown'){
  try{
   const finalUrl=new URL(redirectUrl);
-  if(finalUrl.protocol!=='https:'||finalUrl.host!=='chatgpt.com'||!finalUrl.pathname.startsWith('/connector/oauth/')||!finalUrl.searchParams.has('code')||!finalUrl.searchParams.has('state')) return false;
-  location.replace(finalUrl.href);
+  const queryNames=[...finalUrl.searchParams.keys()];
+  const valid=finalUrl.protocol==='https:'&&finalUrl.host==='chatgpt.com'&&finalUrl.pathname.startsWith('/connector/oauth/')&&finalUrl.searchParams.has('code')&&finalUrl.searchParams.has('state');
+  if(!valid){
+   report('oauth_error',{status:'invalid_callback_redirect',host:finalUrl.host,path:finalUrl.pathname,queryNames,source});
+   return false;
+  }
+  report('final_redirect',{host:finalUrl.host,path:finalUrl.pathname,queryNames,source});
+  location.assign(finalUrl.href);
   return true;
- }catch{return false;}
+ }catch(error){
+  diagnostic('callback-redirect-parse',error,{source});
+  return false;
+ }
 }
 async function main(){
  if(!id||id.length>300||!/^[a-zA-Z0-9._~-]+$/.test(id)){report('authorize_request_received',{present:Boolean(id),length:id?.length||0});return fail('בקשת אישור לא תקינה.');}
@@ -60,10 +69,16 @@ async function main(){
  if(accessError||!access?.profile?.is_active)return fail('לא ניתן לאמת הרשאות בפורטל. לא אושר חיבור.');
  const {data,error}=await sb.auth.oauth.getAuthorizationDetails(id);
  if(error||!data){diagnostic('authorization-details',error,{authorizationIdPresent:Boolean(id),authorizationIdLength:id?.length||0});return fail('לא ניתן לקרוא את פרטי בקשת החיבור.');}
- if(!('authorization_id' in data)){
-  if(typeof data.redirect_url!=='string'||!data.redirect_url.startsWith('https://'))return fail('לא ניתן להשלים את החזרה לאפליקציה המבקשת.');
-  if(!navigateToOAuthCallback(data.redirect_url))return fail('לא ניתן להשלים את החזרה לאפליקציה המבקשת.');
+ // Supabase may return an OAuthRedirect when prior consent makes the request
+ // auto-approved. Treat redirect_url as authoritative even if a future SDK
+ // response also retains authorization_id or other detail fields.
+ if(typeof data.redirect_url==='string'&&data.redirect_url.startsWith('https://')){
+  if(!navigateToOAuthCallback(data.redirect_url,'authorization-details'))return fail('לא ניתן להשלים את החזרה לאפליקציה המבקשת.');
   return;
+ }
+ if(!('authorization_id' in data)){
+  diagnostic('authorization-details-shape',null,{authorizationIdPresent:Boolean(id)});
+  return fail('לא ניתן להשלים את החזרה לאפליקציה המבקשת.');
  }
  $('client').textContent=data.client?.name||'אפליקציה ללא שם';
  $('redirect').textContent=data.redirect_uri||'לא ידוע';
@@ -77,7 +92,7 @@ async function main(){
    $('status').textContent='מעבד את ההחלטה…';
    const result=action==='approve'?await sb.auth.oauth.approveAuthorization(id):await sb.auth.oauth.denyAuthorization(id);
    if(result.error||!result.data?.redirect_url){diagnostic(action==='approve'?'approve-authorization':'deny-authorization',result.error,{authorizationIdPresent:Boolean(id),authorizationIdLength:id?.length||0});$('status').textContent='הפעולה נכשלה. נסה/י שוב.';$('approve').disabled=$('deny').disabled=false;return;}
-   if(!navigateToOAuthCallback(result.data.redirect_url)){$('status').textContent='החזרה לאפליקציה נכשלה: חסרים code או state.';$('approve').disabled=$('deny').disabled=false;return;}
+   if(!navigateToOAuthCallback(result.data.redirect_url,action==='approve'?'approve-authorization':'deny-authorization')){$('status').textContent='החזרה לאפליקציה נכשלה: חסרים code או state.';$('approve').disabled=$('deny').disabled=false;return;}
   });
  }
 }
