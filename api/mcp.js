@@ -123,7 +123,7 @@ for(const tool of BASE_TOOLS){
  if(!tool.outputSchema)tool.outputSchema=MCP_OBJECT_OUTPUT_SCHEMA;
 }
 const READ_ONLY_TOOLS = new Set([
-  'get_monthly_budget_report',
+  'get_monthly_budget_report','get_monthly_expense_report',
   'get_profile',
   'search_bank_reconciliation','get_financial_job','search_suppliers','find_supplier_duplicates',
   'search_payment_requests','analyze_suppliers_payments','list_policies','read_policy','list_daycares',
