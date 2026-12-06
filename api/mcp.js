@@ -12,7 +12,7 @@ const API_KEY = process.env.CHAMAH_SUPABASE_PUBLISHABLE_KEY;
 const MCP_ORIGIN = configuredOrigin();
 const AUTH_SERVER = RUNTIME.issuer;
 const PROTOCOL_VERSION = '2025-03-26';
-const SERVER_VERSION = '1.13.0';
+const SERVER_VERSION = '1.14.0';
 const CONTRACT_VERSION = '1.0.0';
 const MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES = 300000;
 const DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS = 10000;
@@ -108,6 +108,7 @@ const BASE_TOOLS = [
   {name:'search_operational_records',description:'Search any allowlisted canonical operational entity with bounded pagination',inputSchema:{type:'object',properties:{entity:{type:'string',minLength:1,maxLength:80},search:{type:'string',maxLength:120},limit:{type:'integer',minimum:1,maximum:100},offset:{type:'integer',minimum:0,maximum:10000}},required:['entity'],additionalProperties:false}},
   {name:'get_operational_record',description:'Read one canonical operational record by entity and UUID',inputSchema:{type:'object',properties:{entity:{type:'string',minLength:1,maxLength:80},record_id:{type:'string',format:'uuid'}},required:['entity','record_id'],additionalProperties:false}},
   {name:'operational_report',description:'Return canonical record counts and explicitly unsupported operational domains',inputSchema:{type:'object',properties:{},additionalProperties:false}},
+  {name:'get_tuition_collection_status',description:'Director-only live tuition collections status by child, classroom or daycare and month range. Summary returns expected tuition, verified parent charges, matched tuition payments, TAMAT/welfare receipt-month amounts, shortfall and surplus separately, and missing-data quality. Gaps lists only calculable nonzero child positions; missing lists incomplete children; classes groups by class; detail requires child_id and includes monthly sources and retro entitlement detail. Never label unexplained differences as parent debt.',inputSchema:{type:'object',properties:{from_month:{type:'string',format:'date'},to_month:{type:'string',format:'date'},daycare_id:{type:['string','null'],format:'uuid'},child_id:{type:['string','null'],format:'uuid'},classroom_id:{type:['string','null'],format:'uuid'},mode:{type:'string',enum:['summary','gaps','missing','classes','detail']},limit:{type:'integer',minimum:1,maximum:100},offset:{type:'integer',minimum:0}},required:['from_month','to_month'],additionalProperties:false}},
   {name:'child_reconciliation',description:'Read-only bounded child/daycare/month reconciliation with unresolved discrepancies',inputSchema:{type:'object',properties:{month:{type:'string',format:'date'},daycare_id:{type:'string',format:'uuid'},child_id:{type:'string',format:'uuid'}},required:['month'],additionalProperties:false}},
   {name:'archive_operational_record',description:'Director-only approved soft archive with exact entity, record, reason, and row version',inputSchema:{type:'object',properties:{entity:{type:'string'},record_id:{type:'string',format:'uuid'},expected_row_version:{type:'integer',minimum:1},reason:{type:'string',minLength:3,maxLength:500},approval_id:{type:'string',format:'uuid'}},required:['entity','record_id','expected_row_version','reason','approval_id'],additionalProperties:false}},
   {name:'create_policy',description:'Create an organizational policy draft',inputSchema:{type:'object',properties:{title:{type:'string',minLength:1,maxLength:200},category:{type:'string',maxLength:120},body:{type:'string',maxLength:100000}},required:['title'],additionalProperties:false}},
@@ -124,7 +125,7 @@ for(const tool of BASE_TOOLS){
  if(!tool.outputSchema)tool.outputSchema=MCP_OBJECT_OUTPUT_SCHEMA;
 }
 const READ_ONLY_TOOLS = new Set([
-  'get_monthly_budget_report','get_monthly_expense_report','get_monthly_financial_report',
+  'get_monthly_budget_report','get_monthly_expense_report','get_monthly_financial_report','get_tuition_collection_status',
   'get_profile',
   'search_bank_reconciliation','get_financial_job','search_suppliers','find_supplier_duplicates',
   'search_payment_requests','analyze_suppliers_payments','list_policies','read_policy','list_daycares',
@@ -564,6 +565,10 @@ module.exports=async function handler(req,res){
  case 'operational_report':
   if(Object.keys(args).length)return send(res,200,error(id,-32602,'Unexpected arguments'));
   rpc='portal_mcp_operational_report';params={};break;
+ case 'get_tuition_collection_status':
+  if(!isDirector)return send(res,200,error(id,-32003,'Director authorization required'));
+  if(Object.keys(args).some(k=>!['from_month','to_month','daycare_id','child_id','classroom_id','mode','limit','offset'].includes(k))||typeof args.from_month!=='string'||typeof args.to_month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(args.from_month)||!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(args.to_month)||args.to_month<args.from_month||['daycare_id','child_id','classroom_id'].some(k=>args[k]!=null&&(typeof args[k]!=='string'||!UUID.test(args[k])))||(args.mode!==undefined&&!['summary','gaps','missing','classes','detail'].includes(args.mode))||(args.mode==='detail'&&!args.child_id)||(args.limit!==undefined&&(!Number.isInteger(args.limit)||args.limit<1||args.limit>100))||(args.offset!==undefined&&(!Number.isInteger(args.offset)||args.offset<0)))return send(res,200,error(id,-32602,'Invalid tuition collection status request'));
+  rpc='portal_mcp_tuition_collection_status';params={p_from_month:args.from_month,p_to_month:args.to_month,p_daycare_id:args.daycare_id||null,p_child_id:args.child_id||null,p_classroom_id:args.classroom_id||null,p_mode:args.mode||'summary',p_limit:args.limit??50,p_offset:args.offset??0};break;
  case 'child_reconciliation':
   if(Object.keys(args).some(k=>!['month','daycare_id','child_id'].includes(k))||typeof args.month!=='string'||Number.isNaN(Date.parse(args.month))||(args.daycare_id!==undefined&&!UUID.test(args.daycare_id))||(args.child_id!==undefined&&!UUID.test(args.child_id)))return send(res,200,error(id,-32602,'Invalid child reconciliation request'));
   rpc='portal_mcp_child_reconciliation';params={p_month:args.month,p_daycare_id:args.daycare_id||null,p_child_id:args.child_id||null};break;
