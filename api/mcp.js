@@ -135,6 +135,10 @@ const READ_ONLY_TOOLS = new Set([
   'search_operational_records','get_operational_record','operational_report','list_operational_batches','child_reconciliation',
   'portal_mcp_list_operational_exceptions','portal_mcp_operational_exception_summary','portal_mcp_get_operational_exception'
 ]);
+const REPORT_TOOLS_WITH_EXCEPTION_CONTEXT = new Set([
+  'get_budget_actuals','get_monthly_expense_report','get_monthly_financial_report','get_monthly_budget_report',
+  'get_tuition_collection_status','child_reconciliation','operational_report'
+]);
 const INSTITUTION_READ_TOOLS = new Set(['get_profile','list_daycares','staff_by_daycare','list_policies','read_policy']);
 // Manager access is a closed, server-enforced catalog. Do not broaden this set
 // without an explicit authorization review and a corresponding test.
@@ -622,7 +626,15 @@ module.exports=async function handler(req,res){
  try{
   const timeoutMs=name==='commit_operational_changes'?OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS:DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS;
   const result=await api('/rest/v1/rpc/'+rpc,token,params,timeoutMs);
-  const structuredContent=toStructuredContent(result);
+  let structuredContent=toStructuredContent(result);
+  if(REPORT_TOOLS_WITH_EXCEPTION_CONTEXT.has(name)){
+   const exceptionSummary=await api('/rest/v1/rpc/portal_mcp_operational_exception_summary',token,{
+    p_canonical_domain:null,p_exception_subtype:null,p_school_year_id:null,
+    p_reporting_month:args.from_month===args.to_month?args.from_month:(args.month||null),
+    p_related_daycare_id:args.daycare_id||null,p_status:null
+   },timeoutMs);
+   if(structuredContent&&typeof structuredContent==='object'&&!Array.isArray(structuredContent))structuredContent={...structuredContent,exception_summary:exceptionSummary};
+  }
   if(name==='get_operational_batch_page'&&Buffer.byteLength(JSON.stringify(structuredContent),'utf8')>MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES)return send(res,200,error(id,-32001,'Operational batch page exceeds response-size limit; reduce limit and retry with the same cursor'));
   return send(res,200,{jsonrpc:'2.0',id,result:{content:[{type:'text',text:JSON.stringify(structuredContent)}],structuredContent,isError:false}});
  }catch(e){
