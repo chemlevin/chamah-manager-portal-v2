@@ -12,7 +12,7 @@ const API_KEY = process.env.CHAMAH_SUPABASE_PUBLISHABLE_KEY;
 const MCP_ORIGIN = configuredOrigin();
 const AUTH_SERVER = RUNTIME.issuer;
 const PROTOCOL_VERSION = '2025-03-26';
-const SERVER_VERSION = '1.14.0';
+const SERVER_VERSION = '1.14.1';
 const CONTRACT_VERSION = '1.0.0';
 const MAX_OPERATIONAL_BATCH_PAGE_RESPONSE_BYTES = 300000;
 const DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS = 10000;
@@ -627,11 +627,12 @@ module.exports=async function handler(req,res){
   const timeoutMs=name==='commit_operational_changes'?OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS:DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS;
   const result=await api('/rest/v1/rpc/'+rpc,token,params,timeoutMs);
   let structuredContent=toStructuredContent(result);
-  if(REPORT_TOOLS_WITH_EXCEPTION_CONTEXT.has(name)){
-   const exceptionSummary=await api('/rest/v1/rpc/portal_mcp_operational_exception_summary',token,{
-    p_canonical_domain:null,p_exception_subtype:null,p_school_year_id:null,
-    p_reporting_month:args.from_month===args.to_month?args.from_month:(args.month||null),
-    p_related_daycare_id:args.daycare_id||null,p_status:null
+  if(isDirector&&(REPORT_TOOLS_WITH_EXCEPTION_CONTEXT.has(name)||(name==='analyze_operational_data'&&args.domain==='payroll')||name==='staff_by_daycare')){
+   const reportKind={get_budget_actuals:'expense',get_monthly_expense_report:'expense',get_monthly_financial_report:args.report_type,get_monthly_budget_report:'budget',get_tuition_collection_status:'tuition',child_reconciliation:'child_reconciliation',operational_report:'all',analyze_operational_data:'payroll',staff_by_daycare:'staffing'}[name];
+   const exceptionSummary=await api('/rest/v1/rpc/portal_mcp_report_exception_summary',token,{
+    p_report_kind:reportKind,p_from_month:args.from_month||args.month||null,p_to_month:args.to_month||args.month||null,
+    p_allocation_unit_id:args.allocation_unit_id||null,p_daycare_id:args.daycare_id||null,p_child_id:args.child_id||null,
+    p_classroom_id:args.classroom_id||null,p_employee_id:args.employee_id||null
    },timeoutMs);
    if(structuredContent&&typeof structuredContent==='object'&&!Array.isArray(structuredContent))structuredContent={...structuredContent,exception_summary:exceptionSummary};
   }
