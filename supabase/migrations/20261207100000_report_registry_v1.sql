@@ -156,5 +156,3 @@ $function$;
 
 revoke all on function public.portal_mcp_list_reports(), public.portal_mcp_resolve_report(text,jsonb) from public, anon;
 grant execute on function public.portal_mcp_list_reports(), public.portal_mcp_resolve_report(text,jsonb) to authenticated;
-
-

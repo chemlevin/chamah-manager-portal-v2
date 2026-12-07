@@ -230,7 +230,9 @@ async function download(path,token){
  return {base64:bytes.toString('base64'),content_type:r.headers.get('content-type')||'application/octet-stream',size:bytes.length};
 }
 module.exports=async function handler(req,res){
- if(RUNTIME.environment==='preview') return require('./mcp-operational-workspace')(req,res);
+ const previewBody=typeof req.body==='string'?(()=>{try{return JSON.parse(req.body)}catch{return null}})():req.body;
+ const previewReportRequest=previewBody?.method==='tools/list'||(previewBody?.method==='tools/call'&&(['list_reports',...REPORT_TOOL_NAMES].includes(previewBody.params?.name)));
+ if(RUNTIME.environment==='preview'&&!previewReportRequest) return require('./mcp-operational-workspace')(req,res);
  const origin=requestOrigin();
  const resource=`${origin}/api/mcp`;
  const resourceMetadata=`${origin}/.well-known/oauth-protected-resource`;
