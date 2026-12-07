@@ -7233,3 +7233,22 @@ Preview URL: `https://chamah-director-preview.vercel.app` (no Vercel artifact ch
 Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_FU3tX267H4sNpZZxqq8qNn6y3H2w`; Production database migration and governed data updates deployed; Vercel artifact unchanged).
 Blockers: None.
 Next recommended TRACK: Reconcile the isolated Preview database bank schema with the runtime registry before the next bank-context schema change; no Director classification decision remains for these eight receipts.
+
+### TRACK: REPORT_REGISTRY_V1
+
+TRACK: INTERNAL
+Status: IMPLEMENTED — isolated branch prepared for Preview release
+Summary: Added database-backed REPORT_REGISTRY_V1 and Director-only `list_reports`; direct report calls validate the registry route before existing canonical report RPCs.
+Root cause: Report definitions and routing needed one versioned database source of truth with fail-closed authorization.
+Files changed: `api/mcp.js`; `supabase/migrations/20261207100000_report_registry_v1.sql`; `tests/report-registry-mcp.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Preview registry only; no business-data changes.
+Migrations: `20261207100000_report_registry_v1`.
+Edge Functions: None.
+Tests: Focused MCP/registry tests and build pending isolated branch verification.
+Production impact: None before Preview acceptance.
+Commit SHA: Pending.
+Branch: `codex/report-registry-v1`.
+Preview URL: Pending.
+Production URL (if deployed): None.
+Blockers: None before Preview verification.
+Next recommended TRACK: Deploy isolated Preview, run authenticated MCP acceptance, then promote only after all checks pass.

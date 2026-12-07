@@ -19,6 +19,7 @@ const DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS = 10000;
 const OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS = 120000;
 const BASE_TOOLS = [
   {name:'get_profile',description:'Return the authenticated profile and non-sensitive server-resolved role classification represented by this connection',inputSchema:{type:'object',properties:{},additionalProperties:false},outputSchema:{type:'object',properties:{id:{type:'string'},name:{type:'string'},email:{type:'string'},nickname:{type:'string'},role_classification:{type:'string',enum:['DIRECTOR','MANAGER']}},required:['id','role_classification'],additionalProperties:false},_meta:{'openai/profile':true}},
+  {name:'list_reports',description:'Read the canonical REPORT_REGISTRY report menu ("תפריט דוחות", "דוחות", "רשימת דוחות", "Report menu"). Returns only existing reports, their stable IDs, aliases, designated tools, fixed parameters, supported modes, mandatory protocol, presentation/interpretation rules, authorization policy, and lifecycle status. No financial queries.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'get_bank_report_preparation_policy',description:'Read the active Director-only BANK_REPORT/PREPARATION policy. This tool does not approve or commit changes.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'propose_supplier_bank_detail',description:'Propose an idempotent supplier bank-account change',inputSchema:{type:'object',properties:{supplier_id:{type:'string'},bank_detail:{type:'object'},idempotency_key:{type:'string'}},required:['supplier_id','bank_detail','idempotency_key'],additionalProperties:false}},
   {name:'request_supplier_bank_verification_approval',description:'Approve an exact supplier bank verification decision',inputSchema:{type:'object',properties:{supplier_bank_detail_id:{type:'string'},decision:{type:'string',enum:['VERIFIED','REJECTED']},expected_row_version:{type:'integer'},note:{type:'string'},reason:{type:'string'}},required:['supplier_bank_detail_id','decision','expected_row_version','note','reason'],additionalProperties:false}},
@@ -126,6 +127,7 @@ for(const tool of BASE_TOOLS){
  if(!tool.outputSchema)tool.outputSchema=MCP_OBJECT_OUTPUT_SCHEMA;
 }
 const READ_ONLY_TOOLS = new Set([
+  'list_reports',
   'get_monthly_budget_report','get_monthly_expense_report','get_monthly_financial_report','get_tuition_collection_status',
   'get_profile',
   'search_bank_reconciliation','get_financial_job','search_suppliers','find_supplier_duplicates','get_monthly_expense_report',
@@ -138,6 +140,10 @@ const READ_ONLY_TOOLS = new Set([
 const REPORT_TOOLS_WITH_EXCEPTION_CONTEXT = new Set([
   'get_budget_actuals','get_monthly_expense_report','get_monthly_financial_report','get_monthly_budget_report',
   'get_tuition_collection_status','child_reconciliation','operational_report'
+]);
+const REPORT_TOOL_NAMES = new Set([
+  'get_tuition_collection_status','get_monthly_budget_report',
+  'get_monthly_financial_report','get_monthly_expense_report'
 ]);
 const INSTITUTION_READ_TOOLS = new Set(['get_profile','list_daycares','staff_by_daycare','list_policies','read_policy']);
 // Manager access is a closed, server-enforced catalog. Do not broaden this set
@@ -190,6 +196,10 @@ async function api(path,token,body,timeoutMs=DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS
  const data=await r.json().catch(()=>null);
  if(!r.ok)throw Object.assign(new Error('Upstream request rejected'),{status:r.status,upstreamCode:redactUpstreamDiagnostic(data?.code),upstreamMessage:redactUpstreamDiagnostic(data?.message)});
  return data;
+}
+async function resolveReportRoute(name,args,token){
+ const route=await api('/rest/v1/rpc/portal_mcp_resolve_report',token,{p_selector:name,p_arguments:args});
+ return route?.authorized===true;
 }
 async function upload(path,token,contentType,bytes){
  const r=await fetch(SUPABASE_URL+'/storage/v1/object/'+path,{method:'POST',headers:{apikey:API_KEY,Authorization:'Bearer '+token,'Content-Type':contentType,'x-upsert':'false'},body:bytes,signal:AbortSignal.timeout(15000)});
@@ -274,6 +284,26 @@ module.exports=async function handler(req,res){
   if(Object.keys(args).length)return send(res,200,error(id,-32602,'Unexpected arguments'));
   const profile={id:user.id,name:String(user.user_metadata?.full_name||user.email||'Director'),email:String(user.email||''),nickname:String(user.user_metadata?.full_name||user.email||'Director'),role_classification:isDirector?'DIRECTOR':'MANAGER'};
   return send(res,200,{jsonrpc:'2.0',id,result:{content:[{type:'text',text:JSON.stringify(profile)}],structuredContent:profile,isError:false}});
+ }
+ if(name==='list_reports'){
+  if(Object.keys(args).length)return send(res,200,error(id,-32602,'Unexpected arguments'));
+  try{
+   const menu=await api('/rest/v1/rpc/portal_mcp_list_reports',token,{});
+   if(!menu?.registry||!Array.isArray(menu.reports))return send(res,200,error(id,-32003,'Report registry unavailable'));
+   return send(res,200,{jsonrpc:'2.0',id,result:{content:[{type:'text',text:JSON.stringify(menu)}],structuredContent:menu,isError:false}});
+  }catch(e){
+   const diagnosticId=mcpDiagnostic(req,'tools/call',name,'portal_mcp_list_reports','DIRECTOR',e);
+   return send(res,200,diagnosticErrorResponse(id,diagnosticId));
+  }
+ }
+ if(REPORT_TOOL_NAMES.has(name)){
+  if(!isDirector)return send(res,200,error(id,-32003,'Director authorization required'));
+  try{
+   if(!await resolveReportRoute(name,args,token))return send(res,200,error(id,-32003,'Report route denied by registry'));
+  }catch(e){
+   const diagnosticId=mcpDiagnostic(req,'tools/call',name,'portal_mcp_resolve_report','DIRECTOR',e);
+   return send(res,200,diagnosticErrorResponse(id,diagnosticId));
+  }
  }
  let rpc,params;
  switch(name){
