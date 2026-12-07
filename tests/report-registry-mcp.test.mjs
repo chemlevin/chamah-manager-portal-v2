@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const handler = (await import('../api/mcp.js')).default;
-const operationalHandler = (await import('../api/mcp-operational-workspace.js')).default;
+const operationalHandler = (await import('../api/mcp-operational-workspace-runtime.js')).default;
 
 const source = readFileSync(resolve('api/mcp.js'), 'utf8');
 
