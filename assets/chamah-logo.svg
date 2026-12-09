@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">חמ״ה</title>
+  <desc id="desc">סמל חמ״ה</desc>
+  <rect width="64" height="64" rx="18" fill="#ffffff"/>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="#e5f0ec"/>
+  <circle cx="32" cy="31" r="19" fill="#44766c"/>
+  <path d="M20 35c8-12 18-16 31-15-4 13-13 21-26 24 4-7 9-12 17-15-10 3-17 8-23 16z" fill="#ffffff"/>
+</svg>

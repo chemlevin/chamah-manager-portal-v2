@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>מחשבונים - פורטל מנהלות חמ״ה</title>
+    <link rel="stylesheet" href="../assets/styles.css" />
+  </head>
+  <body>
+    <main class="portal-shell calculator-hub-page">
+      <header class="global-nav" aria-label="ניווט ראשי">
+        <a class="global-brand" href="../" aria-label="עמוד הבית של פורטל מנהלות חמ״ה">
+          <img src="../assets/chamah-logo.svg" alt="חמ״ה" />
+          <span>פורטל מנהלות חמ״ה</span>
+        </a>
+        <input class="nav-toggle" id="nav-toggle" type="checkbox" aria-hidden="true" />
+        <label class="hamburger-button" for="nav-toggle" aria-label="פתיחת תפריט" role="button"><span></span><span></span><span></span></label>
+        <nav class="desktop-nav" aria-label="ניווט עמודים">
+          <a class="global-nav-item " href="../"><span class="nav-icon" aria-hidden="true">🏠</span><span>בית</span></a>
+          <a class="global-nav-item current" href="../calculators/"><span class="nav-icon" aria-hidden="true">🧮</span><span>מחשבונים</span></a>
+          <a class="global-nav-item " href="../employees/"><span class="nav-icon" aria-hidden="true">👥</span><span>צוות ורישוי</span></a>
+          <a class="global-nav-item " href="../dashboard/"><span class="nav-icon" aria-hidden="true">📊</span><span>דשבורד</span></a>
+          <a class="global-nav-item " href="../maintenance/"><span class="nav-icon" aria-hidden="true">🔧</span><span>תחזוקה</span></a>
+          <a class="global-nav-item " href="../tasks/"><span class="nav-icon" aria-hidden="true">✅</span><span>משימות</span></a>
+        </nav>
+        <label class="nav-backdrop" for="nav-toggle" aria-hidden="true"></label>
+        <aside class="mobile-drawer" aria-label="תפריט מובייל">
+          <div class="drawer-brand">
+            <img src="../assets/chamah-logo.svg" alt="חמ״ה" />
+            <strong>פורטל מנהלות חמ״ה</strong>
+          </div>
+          <nav class="mobile-drawer-nav" aria-label="ניווט מובייל">
+          <a class="global-nav-item " href="../"><span class="nav-icon" aria-hidden="true">🏠</span><span>בית</span></a>
+          <a class="global-nav-item current" href="../calculators/"><span class="nav-icon" aria-hidden="true">🧮</span><span>מחשבונים</span></a>
+          <a class="global-nav-item " href="../employees/"><span class="nav-icon" aria-hidden="true">👥</span><span>צוות ורישוי</span></a>
+          <a class="global-nav-item " href="../dashboard/"><span class="nav-icon" aria-hidden="true">📊</span><span>דשבורד</span></a>
+          <a class="global-nav-item " href="../maintenance/"><span class="nav-icon" aria-hidden="true">🔧</span><span>תחזוקה</span></a>
+          <a class="global-nav-item " href="../tasks/"><span class="nav-icon" aria-hidden="true">✅</span><span>משימות</span></a>
+          </nav>
+          <small class="drawer-version">גרסה 1.0</small>
+        </aside>
+      </header>
+
+      <section class="hero calculator-hub-hero" aria-labelledby="calculators-title">
+        <p class="eyebrow">כלי ניהול</p>
+        <h1 id="calculators-title">מחשבונים</h1>
+        <p class="subtitle">כלים מהירים לקבלת תשובה ברורה לפני החלטה.</p>
+      </section>
+
+      <section class="calculator-hub-grid" aria-label="רשימת מחשבונים">
+        <a class="calculator-card" href="../salary/">
+          <span class="calculator-card-mark" aria-hidden="true">₪</span>
+          <div>
+            <h2>מחשבון שכר</h2>
+            <p>הערכת שכר, נטו משוער ותוספות לעובדת.</p>
+          </div>
+          <small class="module-status active-status">פעיל</small>
+          <strong>פתח מחשבון</strong>
+        </a>
+
+        <a class="calculator-card featured" href="../#calculators/occupancy">
+          <span class="calculator-card-mark" aria-hidden="true">🏫</span>
+          <div>
+            <h2>מחשבון תפוסה ותקינה</h2>
+            <p>בדיקת שטח, תקינה, הכנסה, עלות צוות ויתרה חודשית לפי הרכב כיתה.</p>
+          </div>
+          <small class="module-status active-status">פעיל</small>
+          <strong>פתח מחשבון</strong>
+        </a>
+      </section>
+    </main>
+    <script src="../assets/navigation.js"></script>
+  </body>
+</html>

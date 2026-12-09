@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>פורטל מנהלות חמ״ה</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <main class="portal-shell app-home-page">
+      <header class="global-nav" aria-label="ניווט ראשי">
+        <a class="global-brand" href="./" aria-label="עמוד הבית של פורטל מנהלות חמ״ה">
+          <img src="assets/chamah-logo.svg" alt="חמ״ה" />
+          <span>פורטל מנהלות חמ״ה</span>
+        </a>
+        <input class="nav-toggle" id="nav-toggle" type="checkbox" aria-hidden="true" />
+        <label class="hamburger-button" for="nav-toggle" aria-label="פתיחת תפריט" role="button"><span></span><span></span><span></span></label>
+        <nav class="desktop-nav" aria-label="ניווט עמודים">
+          <a class="global-nav-item current" href="./"><span class="nav-icon" aria-hidden="true">🏠</span><span>בית</span></a>
+          <a class="global-nav-item " href="calculators/"><span class="nav-icon" aria-hidden="true">🧮</span><span>מחשבונים</span></a>
+          <a class="global-nav-item " href="employees/"><span class="nav-icon" aria-hidden="true">👥</span><span>צוות ורישוי</span></a>
+          <a class="global-nav-item " href="dashboard/"><span class="nav-icon" aria-hidden="true">📊</span><span>דשבורד</span></a>
+          <a class="global-nav-item " href="accounting/"><span class="nav-icon" aria-hidden="true">₪</span><span>הנה"ח</span></a>
+          <a class="global-nav-item " href="maintenance/"><span class="nav-icon" aria-hidden="true">🔧</span><span>תחזוקה</span></a>
+          <a class="global-nav-item " href="tasks/"><span class="nav-icon" aria-hidden="true">✅</span><span>משימות</span></a>
+          <a class="global-nav-item " href="documents/"><span class="nav-icon" aria-hidden="true">📁</span><span>מסמכים ונהלים</span></a>
+        </nav>
+        <label class="nav-backdrop" for="nav-toggle" aria-hidden="true"></label>
+        <aside class="mobile-drawer" aria-label="תפריט מובייל">
+          <div class="drawer-brand">
+            <img src="assets/chamah-logo.svg" alt="חמ״ה" />
+            <strong>פורטל מנהלות חמ״ה</strong>
+          </div>
+          <nav class="mobile-drawer-nav" aria-label="ניווט מובייל">
+          <a class="global-nav-item current" href="./"><span class="nav-icon" aria-hidden="true">🏠</span><span>בית</span></a>
+          <a class="global-nav-item " href="calculators/"><span class="nav-icon" aria-hidden="true">🧮</span><span>מחשבונים</span></a>
+          <a class="global-nav-item " href="employees/"><span class="nav-icon" aria-hidden="true">👥</span><span>צוות ורישוי</span></a>
+          <a class="global-nav-item " href="dashboard/"><span class="nav-icon" aria-hidden="true">📊</span><span>דשבורד</span></a>
+          <a class="global-nav-item " href="accounting/"><span class="nav-icon" aria-hidden="true">₪</span><span>הנה"ח</span></a>
+          <a class="global-nav-item " href="maintenance/"><span class="nav-icon" aria-hidden="true">🔧</span><span>תחזוקה</span></a>
+          <a class="global-nav-item " href="tasks/"><span class="nav-icon" aria-hidden="true">✅</span><span>משימות</span></a>
+          <a class="global-nav-item " href="documents/"><span class="nav-icon" aria-hidden="true">📁</span><span>מסמכים ונהלים</span></a>
+          </nav>
+          <small class="drawer-version">גרסה 1.0</small>
+        </aside>
+      </header>
+      <section class="app-home-hero" aria-labelledby="home-title">
+        <img class="home-logo" src="assets/chamah-logo.svg" alt="לוגו חמ״ה" />
+        <h1 id="home-title">פורטל מנהלות חמ״ה</h1>
+        <p class="subtitle">מערכת ניהול למנהלות המעונות</p>
+        <p class="home-description">כלים לניהול, בקרה, חישובים ותמונת מצב.</p>
+      </section>
+
+      <section class="app-module-grid" aria-label="מודולי הפורטל">
+        <a class="app-module-card active-module" href="calculators/">
+          <span class="app-module-icon" aria-hidden="true">🧮</span>
+          <div><h2>מחשבונים</h2><p>כלי בדיקה וחישוב.</p></div>
+          <strong>פעיל</strong>
+        </a>
+        <a class="app-module-card beta-module" href="dashboard/">
+          <span class="app-module-icon" aria-hidden="true">📊</span>
+          <div><h2>דשבורד</h2><p>תמונת מצב ניהולית.</p></div>
+          <strong>פעיל</strong>
+        </a>
+        <a class="app-module-card active-module" href="accounting/">
+          <span class="app-module-icon" aria-hidden="true">₪</span>
+          <div><h2>הנה"ח</h2><p>בקרה חודשית על שורות BANKS.</p></div>
+          <strong>פעיל</strong>
+        </a>
+        <a class="app-module-card soon-module" href="maintenance/">
+          <span class="app-module-icon" aria-hidden="true">🔧</span>
+          <div><h2>תחזוקה</h2><p>מעקב אחר תקלות.</p></div>
+          <strong>בקרוב</strong>
+        </a>
+        <a class="app-module-card soon-module" href="tasks/">
+          <span class="app-module-icon" aria-hidden="true">✅</span>
+          <div><h2>משימות</h2><p>ניהול משימות.</p></div>
+          <strong>בקרוב</strong>
+        </a>
+        <a class="app-module-card active-module" href="employees/">
+          <span class="app-module-icon" aria-hidden="true">👥</span>
+          <div><h2>צוות ורישוי</h2><p>עובדות, הכשרות ומסמכי רישוי.</p></div>
+          <strong>פעיל</strong>
+        </a>
+        <a class="app-module-card soon-module" href="documents/"><span class="app-module-icon" aria-hidden="true">📁</span><div><h2>מסמכים ונהלים</h2><p>ספריית נהלים ארגונית — בהקמה.</p></div><strong>בהקמה</strong></a>
+      </section>
+    </main>
+    <script src="assets/navigation.js"></script>
+  </body>
+</html>

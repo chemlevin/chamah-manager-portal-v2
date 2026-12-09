@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#164936">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="פורטל חמ״ה">
+  <title>פורטל הניהול של חמ״ה</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin-framework.css">
+</head>
+<body>
+  <section id="auth-restoring-view" class="login-shell" aria-live="polite">
+    <div class="login-card panel auth-restoring-card">
+      <svg class="chamah-logo" width="80" height="80" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#fff"/><rect x="3" y="3" width="58" height="58" rx="16" fill="#e5f0ec"/><circle cx="32" cy="31" r="19" fill="#44766c"/><path d="M20 35c8-12 18-16 31-15-4 13-13 21-26 24 4-7 9-12 17-15-10 3-17 8-23 16z" fill="#fff"/></svg>
+      <div class="loading-spinner" aria-hidden="true"></div>
+      <strong>משחזר חיבור מאובטח…</strong>
+    </div>
+  </section>
+
+  <section id="login-view" class="login-shell" hidden>
+    <form id="login-form" class="login-card panel" novalidate>
+      <svg class="chamah-logo" width="80" height="80" viewBox="0 0 64 64" role="img" aria-label="חמ״ה"><rect width="64" height="64" rx="18" fill="#fff"/><rect x="3" y="3" width="58" height="58" rx="16" fill="#e5f0ec"/><circle cx="32" cy="31" r="19" fill="#44766c"/><path d="M20 35c8-12 18-16 31-15-4 13-13 21-26 24 4-7 9-12 17-15-10 3-17 8-23 16z" fill="#fff"/></svg>
+      <p class="eyebrow">פורטל הניהול של חמ״ה</p>
+      <h1>כניסה מאובטחת</h1>
+      <p class="muted">יש להזין את פרטי המשתמש המורשה כדי להיכנס לפורטל.</p>
+      <label class="field" for="email"><span>כתובת מייל</span><input id="email" type="email" placeholder="כתובת המייל שלך" required autocomplete="username"></label>
+      <label class="field" for="password"><span>סיסמה</span><span class="password-control"><input id="password" type="password" placeholder="הסיסמה שלך" required autocomplete="current-password"><button id="toggle-password" class="password-toggle" type="button" aria-label="הצגת הסיסמה" aria-pressed="false">הצג</button></span></label>
+      <button id="login-submit" class="button button-primary button-block" type="submit">כניסה</button>
+      <button id="forgot-password" class="text-button" type="button" aria-expanded="false" aria-controls="recovery-help">שכחתי סיסמה</button>
+      <div id="recovery-help" class="recovery-help" hidden>
+        <strong>איפוס סיסמה מאובטח</strong>
+        <span>קישור מאובטח להגדרת סיסמה חדשה יישלח לכתובת המייל שהוזנה.</span>
+        <button id="request-recovery" class="button button-secondary button-block" type="button">שליחת קישור לאיפוס סיסמה</button>
+        <span id="recovery-request-message" class="form-message" role="status"></span>
+      </div>
+      <p id="login-message" class="form-message" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="recovery-view" class="login-shell" hidden>
+    <form id="recovery-form" class="login-card panel" novalidate>
+      <svg class="chamah-logo" width="80" height="80" viewBox="0 0 64 64" role="img" aria-label="חמ״ה"><rect width="64" height="64" rx="18" fill="#fff"/><rect x="3" y="3" width="58" height="58" rx="16" fill="#e5f0ec"/><circle cx="32" cy="31" r="19" fill="#44766c"/><path d="M20 35c8-12 18-16 31-15-4 13-13 21-26 24 4-7 9-12 17-15-10 3-17 8-23 16z" fill="#fff"/></svg>
+      <p class="eyebrow">פורטל הניהול של חמ״ה</p>
+      <h1 id="recovery-title">הגדרת סיסמה חדשה</h1>
+      <p id="recovery-description" class="muted">בחרי סיסמה חדשה הכוללת לפחות 10 תווים, אות אחת ומספר אחד.</p>
+      <div id="recovery-fields">
+        <label class="field" for="new-password"><span>סיסמה חדשה</span><input id="new-password" type="password" required minlength="10" autocomplete="new-password"></label>
+        <label class="field" for="confirm-password"><span>אימות סיסמה חדשה</span><input id="confirm-password" type="password" required minlength="10" autocomplete="new-password"></label>
+        <label class="password-visibility"><input id="show-recovery-passwords" type="checkbox"> <span>הצגת הסיסמאות</span></label>
+        <button id="save-password" class="button button-primary button-block" type="submit">שמירת הסיסמה וכניסה</button>
+      </div>
+      <p id="recovery-message" class="form-message" aria-live="polite"></p>
+      <button id="return-to-login" class="button button-quiet button-block" type="button">חזרה למסך הכניסה</button>
+    </form>
+  </section>
+
+  <div id="app-view" class="app-shell" hidden>
+    <header class="app-header">
+      <button id="menu-toggle" class="icon-button menu-button" type="button" aria-label="פתיחת תפריט" aria-expanded="false" aria-controls="sidebar"><span aria-hidden="true">☰</span></button>
+      <a class="brand" href="#home" aria-label="עמוד הבית של פורטל חמ״ה"><svg class="chamah-logo" width="42" height="42" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#fff"/><rect x="3" y="3" width="58" height="58" rx="16" fill="#e5f0ec"/><circle cx="32" cy="31" r="19" fill="#44766c"/><path d="M20 35c8-12 18-16 31-15-4 13-13 21-26 24 4-7 9-12 17-15-10 3-17 8-23 16z" fill="#fff"/></svg><span><strong>פורטל חמ״ה</strong><small>מערכת ניהול</small></span></a>
+      <div class="header-actions"><span id="portal-profile" class="header-date"></span><span id="israeli-date" class="header-date"></span><button id="logout" class="button button-quiet" type="button">יציאה</button></div>
+    </header>
+
+    <div class="app-layout">
+      <aside id="sidebar" class="sidebar" aria-label="ניווט ראשי">
+        <div class="sidebar-heading">סביבת עבודה</div>
+        <nav id="primary-nav" class="primary-nav">
+          <a href="#home" data-route="home"><span aria-hidden="true">⌂</span><span>עמוד הבית</span></a>
+          <a href="#dashboards" data-route="dashboards"><span aria-hidden="true">▦</span><span>דשבורדים</span></a>
+          <a href="#calculators" data-route="calculators"><span aria-hidden="true">⌗</span><span>מחשבונים</span></a>
+          <a href="#dashboards/unit/organization/staffing" data-route="staffing"><span aria-hidden="true">👥</span><span>צוות ורישוי</span></a>
+          <a href="#dashboards/unit/organization/accounting" data-route="accounting"><span aria-hidden="true">🧾</span><span>הנה״ח</span></a>
+          <a href="#payroll" data-route="payroll"><span aria-hidden="true">₪</span><span>שכר</span></a>
+          <a href="#training" data-route="training"><span aria-hidden="true">▤</span><span>ניהול והגדרות</span></a>
+          <a href="#documents" data-route="documents"><span aria-hidden="true">📁</span><span>מסמכים ונהלים</span></a>
+          <a href="#knowledge" data-route="knowledge"><span aria-hidden="true">▤</span><span>מרכז הידע למשתמש</span></a>
+          <a href="#maintenance" data-route="maintenance"><span aria-hidden="true">⚙</span><span>תחזוקה</span></a>
+          <a href="#tasks" data-route="tasks"><span aria-hidden="true">✓</span><span>משימות</span></a>
+        </nav>
+        <div class="sidebar-footer"><span class="status-dot" aria-hidden="true"></span><span>המערכת זמינה</span></div>
+      </aside>
+      <button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="סגירת תפריט" tabindex="-1"></button>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <nav id="breadcrumbs" class="breadcrumbs" aria-label="פירורי לחם"></nav>
+        <div id="page-content"></div>
+      </main>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" aria-label="ניווט מהיר">
+      <a href="#home" data-route="home"><span aria-hidden="true">⌂</span><span>בית</span></a>
+      <a href="#dashboards" data-route="dashboards"><span aria-hidden="true">▦</span><span>דשבורדים</span></a>
+      <a href="#dashboards/unit/organization/staffing" data-route="staffing"><span aria-hidden="true">👥</span><span>צוות</span></a>
+      <a href="#dashboards/unit/organization/accounting" data-route="accounting"><span aria-hidden="true">🧾</span><span>הנה״ח</span></a>
+      <button id="mobile-more" type="button" aria-label="פתיחת כל הניווט"><span aria-hidden="true">☰</span><span>עוד</span></button>
+    </nav>
+  </div>
+  <script src="vendor/exceljs.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="pwa-update.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
