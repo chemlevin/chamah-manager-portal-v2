@@ -268,7 +268,7 @@ begin
       case when coalesce(q.hours_quality,'MISSING_HOUR_EVIDENCE')='REPORTED_PAYROLL_QUANTITY' then case when q.unverified_component_count>0 then 'PARTIAL_DIRECT_COMPONENT_EVIDENCE' else 'DIRECT_COMPONENT_EVIDENCE' end
            else coalesce(q.hours_quality,'MISSING_HOUR_EVIDENCE') end quantity_basis,
       q.reported_paid_quantity,q.unverified_quantity,q.repeated_unverified_quantity,q.unverified_work_quantity,q.unverified_component_count,
-      m.holiday_hours_evidenced,m.actual_attendance_evidenced
+      (q.holiday_hours<>0) holiday_hours_evidenced,m.actual_attendance_evidenced
     from employee_monthly_raw m left join employee_month_quality q on q.employee_id=p_employee_id and q.reporting_month=m.payroll_month
   ), employee_components as (
     select reporting_month payroll_month,regular_hours worked_hours,overtime_hours,vacation_hours,holiday_hours,sick_hours sickness_hours,
@@ -319,7 +319,8 @@ begin
       case when p.reporting_month is not null and p.unverified_component_count=0 and p.paid_hours>0 then round(p.employer_cost/p.paid_hours,2) end actual_cost_per_paid_hour,
       case when p.reporting_month is not null and p.unverified_work_quantity=0 and p.regular_hours+p.overtime_hours+p.reinforcement_hours>0 then round(p.employer_cost/(p.regular_hours+p.overtime_hours+p.reinforcement_hours),2) end actual_cost_per_work_hour,
       case when p.reporting_month is null then null else p.paid_hours-(p.regular_hours+p.overtime_hours+p.vacation_hours+p.reinforcement_hours+p.holiday_hours) end outside_standard_hours,
-      case when p.reporting_month is null or p_report_id='R08' then null else (p.regular_hours+p.overtime_hours+p.vacation_hours+p.reinforcement_hours+p.holiday_hours)-s.total_standard_hours end standard_variance_hours,
+      case when p.reporting_month is null or p_report_id='R08' then null else (p.regular_hours+p.overtime_hours+p.vacation_hours+p.reinforcement_hours+p.holiday_hours)-s.total_standard_hours end evidenced_standard_variance_hours,
+      case when p.reporting_month is null or p_report_id='R08' or p.unverified_component_count>0 then null else (p.regular_hours+p.overtime_hours+p.vacation_hours+p.reinforcement_hours+p.holiday_hours)-s.total_standard_hours end standard_variance_hours,
       case when p_report_id='R08' then null else s.budget_employer_cost end budget_employer_cost,
       p.caregiver_employer_cost,p.manager_employer_cost,p.cook_employer_cost,p.other_role_employer_cost,
       p.caregiver_paid_hours,p.manager_paid_hours,p.cook_paid_hours,p.manager_regular_hours,p.cook_regular_hours,p.manager_sick_hours,p.cook_sick_hours,p.role_fallback_rows,
@@ -343,11 +344,11 @@ begin
       case when m.unverified_component_count=0 and m.total_paid_hours>0 then round(m.employer_cost/m.total_paid_hours,2) end actual_cost_per_paid_hour,
       case when m.unverified_work_quantity=0 and m.worked_hours+m.overtime_hours+coalesce(ec.reinforcement_hours,0)>0 then round(m.employer_cost/(m.worked_hours+m.overtime_hours+coalesce(ec.reinforcement_hours,0)),2) end actual_cost_per_work_hour,
       case when coalesce(ec.retroactive_amount,0)<>0 then round(ec.retroactive_amount,2)
-        when coalesce(ec.retroactive_hours,0)<>0 and m.total_paid_hours+ec.retroactive_hours>0 then round(m.employer_cost/(m.total_paid_hours+ec.retroactive_hours)*ec.retroactive_hours,2) end retroactive_cost_estimate,
+        when coalesce(ec.retroactive_hours,0)<>0 and m.unverified_component_count=0 and m.total_paid_hours+ec.retroactive_hours>0 then round(m.employer_cost/(m.total_paid_hours+ec.retroactive_hours)*ec.retroactive_hours,2) end retroactive_cost_estimate,
       case when coalesce(ec.retroactive_amount,0)<>0 then 'EXACT_COMPONENT_AMOUNT'
-        when coalesce(ec.retroactive_hours,0)<>0 and m.total_paid_hours+ec.retroactive_hours>0 then 'ESTIMATED_EMPLOYEE_COST_BASED'
+        when coalesce(ec.retroactive_hours,0)<>0 and m.unverified_component_count=0 and m.total_paid_hours+ec.retroactive_hours>0 then 'ESTIMATED_EMPLOYEE_COST_BASED'
         else 'NO_RETROACTIVE_COST_EVIDENCE' end retroactive_cost_quality,
-      case when coalesce(ec.retroactive_hours,0)<>0 and coalesce(ec.retroactive_amount,0)=0 and coalesce(m.total_paid_hours+ec.retroactive_hours,0)<=0 then null else round(m.employer_cost-coalesce(nullif(ec.retroactive_amount,0),case when coalesce(ec.retroactive_hours,0)<>0 and m.total_paid_hours+ec.retroactive_hours>0 then m.employer_cost/(m.total_paid_hours+ec.retroactive_hours)*ec.retroactive_hours else 0 end),2) end adjusted_current_month_cost,
+      case when coalesce(ec.retroactive_hours,0)<>0 and coalesce(ec.retroactive_amount,0)=0 and (coalesce(m.unverified_component_count,1)>0 or coalesce(m.total_paid_hours+ec.retroactive_hours,0)<=0) then null else round(m.employer_cost-coalesce(nullif(ec.retroactive_amount,0),case when coalesce(ec.retroactive_hours,0)<>0 and m.unverified_component_count=0 and m.total_paid_hours+ec.retroactive_hours>0 then m.employer_cost/(m.total_paid_hours+ec.retroactive_hours)*ec.retroactive_hours else 0 end),2) end adjusted_current_month_cost,
       case when coalesce(ec.component_count,0)>0 then 'EXACT_COMPONENTS' else 'NO_COMPONENT_EVIDENCE' end component_quality,
       m.quantity_basis,m.holiday_hours_evidenced,m.actual_attendance_evidenced,
       m.reported_paid_quantity,m.unverified_quantity,m.repeated_unverified_quantity,m.unverified_work_quantity,m.unverified_component_count,
@@ -388,14 +389,14 @@ begin
       case when b.unverified_component_count=0 and b.paid_hours>0 then round(b.allocated_cost/b.paid_hours,2) end actual_cost_per_paid_hour,
       case when b.unverified_work_quantity=0 and b.regular_hours+b.overtime_hours+b.reinforcement_hours>0 then round(b.allocated_cost/(b.regular_hours+b.overtime_hours+b.reinforcement_hours),2) end actual_cost_per_work_hour,
       case when coalesce(b.retroactive_amount,0)<>0 then round(b.retroactive_amount,2)
-        when coalesce(b.retroactive_hours,0)<>0 and b.paid_hours+b.retroactive_hours>0 then round(b.allocated_cost/(b.paid_hours+b.retroactive_hours)*b.retroactive_hours,2) end retroactive_cost_estimate,
+        when coalesce(b.retroactive_hours,0)<>0 and b.unverified_component_count=0 and b.paid_hours+b.retroactive_hours>0 then round(b.allocated_cost/(b.paid_hours+b.retroactive_hours)*b.retroactive_hours,2) end retroactive_cost_estimate,
       case when coalesce(b.retroactive_amount,0)<>0 then 'EXACT_COMPONENT_AMOUNT'
-        when coalesce(b.retroactive_hours,0)<>0 and b.paid_hours+b.retroactive_hours>0 then 'ESTIMATED_EMPLOYEE_COST_BASED'
+        when coalesce(b.retroactive_hours,0)<>0 and b.unverified_component_count=0 and b.paid_hours+b.retroactive_hours>0 then 'ESTIMATED_EMPLOYEE_COST_BASED'
         else 'NO_RETROACTIVE_COST_EVIDENCE' end retroactive_cost_quality,
-      case when coalesce(b.retroactive_hours,0)<>0 and coalesce(b.retroactive_amount,0)=0 and coalesce(b.paid_hours+b.retroactive_hours,0)<=0 then null else round(b.allocated_cost-coalesce(nullif(b.retroactive_amount,0),case when coalesce(b.retroactive_hours,0)<>0 and b.paid_hours+b.retroactive_hours>0 then b.allocated_cost/(b.paid_hours+b.retroactive_hours)*b.retroactive_hours else 0 end),2) end adjusted_current_month_cost,
+      case when coalesce(b.retroactive_hours,0)<>0 and coalesce(b.retroactive_amount,0)=0 and (coalesce(b.unverified_component_count,1)>0 or coalesce(b.paid_hours+b.retroactive_hours,0)<=0) then null else round(b.allocated_cost-coalesce(nullif(b.retroactive_amount,0),case when coalesce(b.retroactive_hours,0)<>0 and b.unverified_component_count=0 and b.paid_hours+b.retroactive_hours>0 then b.allocated_cost/(b.paid_hours+b.retroactive_hours)*b.retroactive_hours else 0 end),2) end adjusted_current_month_cost,
       case when b.component_evidence then 'EXACT_COMPONENTS' else 'NO_COMPONENT_EVIDENCE' end component_quality,
       case when b.unverified_component_count>0 then 'PARTIAL_DIRECT_COMPONENT_EVIDENCE' when b.component_evidence then 'DIRECT_COMPONENT_EVIDENCE' else 'NO_COMPONENT_EVIDENCE' end quantity_basis,
-      b.component_evidence holiday_hours_evidenced,false actual_attendance_evidenced,
+      (b.holiday_hours<>0) holiday_hours_evidenced,false actual_attendance_evidenced,
       b.reported_paid_quantity,b.unverified_quantity,b.repeated_unverified_quantity,b.unverified_work_quantity,b.unverified_component_count,
       case when b.paid_hours>0 then round(b.allocated_cost/b.paid_hours,2) end cost_per_evidenced_paid_quantity
     from payroll_base b join public.employees e on e.employee_id=b.employee_id
