@@ -7271,3 +7271,23 @@ Preview URL: Pending.
 Production URL (if deployed): None.
 Blockers: Preview migration and authenticated one-call-per-report verification remain.
 Next recommended TRACK: Apply to isolated Preview, verify Ashkelon September 2026 and attribution reconciliation, then activate and promote only if all gates pass.
+
+
+### TRACK: WORKFORCE_REPORTS_ROLE_QUANTITY_FIX — live activation
+
+TRACK: INTERNAL
+Status: ACTIVE IN PRODUCTION — focused live acceptance passed; isolated Preview acceptance unavailable.
+Summary: Director explicitly approved the staged provider correction and requested activation after disclosure of the Preview blocker. Replaced only the existing read-only workforce report function; no frontend release or business-data mutation.
+Root cause: R06–R08 used general role history rather than canonical financial classification and effective-dated assignments; personal summaries incorrectly restricted non-caregivers; ambiguous base-pay quantities and signed retroactive adjustments needed quality controls.
+Files changed: `supabase/patches/workforce_reports_role_quantity_fix.sql` (previously staged in 523246b670091cfb32b3d8fa1a62b0ea4f241979); this log entry.
+Database changes: Existing public.portal_mcp_workforce_reports signature and grants preserved; pre-change definition hash 432b0d5f24d52aaf32bf9459ea5ddd06; post-change definition hash 1d6ae244216c611b2db0804189ea9c1e. Production project vyyfuaqmbxvfqgbfqooc. Payroll records 264 and assignments 258 unchanged in count.
+Migrations: Actual registered migration 20261209102845_workforce_reports_role_quantity_fix. SQL source is the staged patch at commit above, preceded by an exact pre-change function-hash guard. Existing repository migration timestamps differ from registered Production versions; do not blindly replay or insert an out-of-order migration. Reconcile migration history before any clean rebuild.
+Edge Functions: None.
+Tests: Live Production MCP R06 compared with R05 across 28 daycare/month/payroll-category comparisons, zero differences; caregiver costs 1435980.63 ILS; R07 Ashkelon September smoke test passed; R08 eight employee cases returned consistent summary/detail/deductions, including manager, kitchen, office, ambiguous quantities and signed retro; November missing payroll correctly null. No full isolated Preview run (R02 and schema dependencies absent). This is focused acceptance, not full certification of all report features.
+Production impact: Provider correction active; no Vercel redeployment. Rollback source: prior provider migration 20261209152000_workforce_reports_role_filtered_recognition_calendar_fix_v2.sql at commit cabfbf9ffd449fc438dfa0f68bd9ad3147f0bd25; use a separately governed forward corrective migration if needed.
+Commit SHA: SQL source 523246b670091cfb32b3d8fa1a62b0ea4f241979.
+Branch: codex/r06-r08-production.
+Preview URL: Not deployed.
+Production URL (if deployed): Existing https://chamah-portal.vercel.app.
+Blockers: November payroll absent; isolated Preview dependencies and migration-history naming reconciliation remain for full reproducibility. No assertion of full classroom/eligibility acceptance.
+Next recommended TRACK: Routine report use; address missing source data and release-history reproducibility separately.
