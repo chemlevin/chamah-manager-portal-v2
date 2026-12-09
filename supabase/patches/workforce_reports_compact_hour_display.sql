@@ -531,7 +531,7 @@ begin
     result := jsonb_set(result, '{reconciliation,hour_evidence_contract}', to_jsonb('Hour totals are based on components with explicit payment amounts. Where the basis is partial, final utilization and affected hourly rates remain unavailable. Detailed evidence is available in audit mode.'::text));
   end if;
   return result;
-end $;
+end $$;
 
 revoke all on function public.portal_mcp_workforce_reports(text,date,date,uuid[],uuid,text) from public,anon;
 grant execute on function public.portal_mcp_workforce_reports(text,date,date,uuid[],uuid,text) to authenticated;
