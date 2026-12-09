@@ -7291,3 +7291,14 @@ Preview URL: Not deployed.
 Production URL (if deployed): Existing https://chamah-portal.vercel.app.
 Blockers: November payroll absent; isolated Preview dependencies and migration-history naming reconciliation remain for full reproducibility. No assertion of full classroom/eligibility acceptance.
 Next recommended TRACK: Routine report use; address missing source data and release-history reproducibility separately.
+
+
+### TRACK: WORKFORCE_HOUR_EVIDENCE_FIX
+
+Status: ACTIVE IN PRODUCTION — focused acceptance verified.
+Director request: investigate and correct ambiguous/repeated hour quantities across all workforce reports.
+Root cause: raw payroll quantity was treated as paid-hour evidence even when component amount was zero; many October quantities were identical to September. Repetition and zero amount are review signals, not proof of historical origin or nonpayment.
+Change: R06/R07/R08 preserve raw quantities, separate quantities with direct nonzero gross component amount from unverified quantities, expose prior-month repetition, mark partial evidence, suppress definitive utilization/hourly rates/variance and retro estimates on incomplete denominators. War/election is not automatically recognized against spare capacity; independent period/eligibility evidence required. No business-data mutation. Existing employee_profile source remains unchanged.
+Source commit: 2577a2ec241a2cdf3f4c3b863feb90624ed8cb44; patch supabase/patches/workforce_reports_hour_evidence_fix.sql. Production registered migration: 20261209104725_workforce_reports_hour_evidence_fix. Function hash before 1d6ae244216c611b2db0804189ea9c1e, after 3b3b351af63179606abe779ec51d0c38. Payroll records 264, assignments 258; grants retained. Rollback source prior role_quantity_fix patch; use governed forward migration if required. No Vercel deployment.
+Acceptance: read-only shadow calculation across all 264 payroll records Sep–Oct, cost 1,435,980.63 ILS unchanged; verified R07 detail and R08 sampled roles. Live October R06 vs R05 14 financial comparisons, zero differences; all six units flagged partial evidence. Live R07 Machane raw 4309.23, unverified 1083.97 (1066.97 repeated), direct-amount quantity 3225.26, recognized subtotal 2989.51, standard 3015, actual cost 179262.63 ILS; definitive utilization null, evidence-only utilization 99.15%; detail conservation checks pass. Live R08 employee 4045 summary/detail agreement and uncertain retro estimate null.
+Limitations: nonzero amounts do not prove actual attendance or entitlement period; zero amounts can be included in other pay components. Need source/payroll-office confirmation before definitive hour normalization, and explicit current calendar/eligibility evidence for war/election recognition. Isolated Preview schema remains incomplete; registered migration history reconciliation still required. Not full report certification.
