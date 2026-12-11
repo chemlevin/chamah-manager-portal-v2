@@ -265,7 +265,7 @@ module.exports=async function handler(req,res){
  // Role resolution is server-side and occurs before tools/list or dispatch.
  // Managers never receive a mutation-capable tool, even if they call its name
  // directly; the closed catalog check below rejects it before any RPC access.
- const availableTools=isDirector?TOOLS.filter(t=>!UNSAFE_LEGACY_WRITE_TOOLS.has(t.name)):TOOLS.filter(t=>MANAGER_READ_ONLY_TOOLS.has(t.name));
+ const availableTools=isDirector?TOOLS.filter(t=>!UNSAFE_LEGACY_WRITE_TOOLS.has(t.name)&&(RUNTIME.environment==='production'||t.name!=='get_financial_forecast_report')):TOOLS.filter(t=>MANAGER_READ_ONLY_TOOLS.has(t.name));
  let m=req.body;
  if(typeof m==='string'){try{m=JSON.parse(m)}catch{return send(res,400,error(null,-32700,'Parse error'));}}
  if(!m||Array.isArray(m)||typeof m!=='object'||m.jsonrpc!=='2.0'||typeof m.method!=='string')return send(res,400,error(m?.id??null,-32600,'Invalid request'));
@@ -666,7 +666,7 @@ module.exports=async function handler(req,res){
  const originOperation={preview_operational_changes:'PREVIEW',preview_bank_source_registration:'PREVIEW',preview_daycare_import:'PREVIEW',request_operational_approval:'APPROVAL',request_daycare_import_approval:'APPROVAL',request_supplier_bank_verification_approval:'APPROVAL',request_payment_transition_approval:'APPROVAL',request_policy_archive_approval:'APPROVAL',request_bulk_policy_archive_approval:'APPROVAL',commit_operational_changes:'COMMIT',commit_daycare_import:'COMMIT',verify_supplier_bank_detail:'COMMIT',transition_payment_request:'COMMIT',register_source_evidence:'PREVIEW',register_source_evidence_bundle:'PREVIEW',archive_operational_record:'ARCHIVE',archive_policy:'DELETE',bulk_archive_policies:'DELETE'}[name];
  if(originOperation)try{await recordRequestOrigin(req,token,originOperation,name,resource);}catch(e){return send(res,200,{jsonrpc:'2.0',id,result:{content:[{type:'text',text:'Request-origin audit unavailable'}],isError:true}});}
  try{
-  const timeoutMs=name==='commit_operational_changes'?OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS:DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS;
+  const timeoutMs=name==='commit_operational_changes'?OPERATIONAL_COMMIT_REQUEST_TIMEOUT_MS:name==='get_financial_forecast_report'?30000:DEFAULT_SUPABASE_REQUEST_TIMEOUT_MS;
   const result=await api('/rest/v1/rpc/'+rpc,token,params,timeoutMs);
   let structuredContent=toStructuredContent(result);
   if(REPORT_TOOLS_WITH_EXCEPTION_CONTEXT.has(name)){
