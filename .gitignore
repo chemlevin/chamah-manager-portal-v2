@@ -10,3 +10,14 @@ screenshots/**/*.png
 supabase/.branches
 supabase/.temp
 supabase/.env
+
+# Local environment configuration and private credentials (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+service_account*.json
