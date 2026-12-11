@@ -5805,6 +5805,42 @@ Preview URL: None for this Production track.
 Production URL (if deployed): `https://chamah-portal.vercel.app`
 Blockers: None for the authorized acceptance scope.
 Next recommended TRACK: None.
+
+TRACK: CHAMAH-LINEAGE-CONNECTOR-CATALOG-REGISTRATION-2026-11-24-001
+Status: IMPLEMENTED LOCALLY; Production deployment and connector refresh blocked
+Summary: Preserved the existing lineage tool names and schemas and enabled MCP tool-list change signaling with a server-version bump so an existing Production connector can refresh its cached callable catalog.
+Root cause: `api/mcp.js` already contained the authoritative `BASE_TOOLS` entries and dispatch handlers for both lineage tools, but `initialize` advertised `tools.listChanged:false`, while no repository-side external connector manifest or refresh API is available.
+Files changed: api/mcp.js; tests/track120-operational-mcp.test.mjs; PROJECT_LOG.md
+Database changes: None.
+Migrations: None.
+Edge Functions: None.
+Tests: Focused lineage contract, role-boundary, Production tools/list, and MCP discovery-refresh tests PASS (13 tests).
+Production impact: None; no deployment, connector refresh, tool invocation, approval, commit, SQL, or business-data operation performed.
+Commit SHA: Working tree uncommitted.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` (not redeployed).
+Blockers: Safe Production deployment cannot be performed from this dirty checkout without bundling unrelated user changes; the installed connector-management surface exposes no existing-connector catalog refresh/reconnect action. Therefore fresh Production `get_profile`/callability verification after this fix remains pending.
+Next recommended TRACK: Deploy only the reviewed registration-refresh diff through the approved Production release path, reconnect the existing Production connector, verify DIRECTOR and both tools/list entries, then run the separately authorized Preview-only lineage operation.
+
+### TRACK153 — Fix Preview OAuth reconnect origin
+
+TRACK: TRACK153
+Status: IMPLEMENTED — isolated Preview deployed and verified
+Summary: Made the OAuth consent page retain the current allowlisted portal origin, so reconnects initiated from `chamah-director-preview.vercel.app` stay on Preview while Production continues using its own origin.
+Root cause: `chamah-manager-portal/new/oauth-consent.js` hardcoded `https://chamah-portal.vercel.app` as `canonicalOrigin`, causing Preview consent requests to redirect to the Production consent host.
+Files changed: chamah-manager-portal/new/oauth-consent.js; tests/oauth-mcp-reconciliation.test.mjs; PROJECT_LOG.md
+Database changes: None.
+Migrations: None.
+Edge Functions: None.
+Tests: OAuth/runtime/MCP focused tests 14/14; `npm run contract:check`; `npm run build` with isolated Preview Supabase configuration and MCP origin; Preview deployment READY; live metadata, runtime-health, consent bundle, and existing read-only `get_profile` verified.
+Production impact: None; Production Vercel, Supabase, aliases, OAuth behavior, schema, and data were not changed.
+Commit SHA: ca9b80c422415017c8ea6c22f72449a5197e0605.
+Branch: codex/oauth-canonical-host.
+Preview URL: https://chamah-director-preview.vercel.app
+Production URL (if deployed): None.
+Blockers: None for the origin fix. A full Console Reconnect UI completion was not performed because it requires the existing account’s interactive OAuth approval flow; the deployed consent bundle and existing authenticated profile path were verified.
+Next recommended TRACK: None.
 ## TRACK125 — MCP & Deployment Reliability (2026-11-14)
 
 TRACK: TRACK125
@@ -6254,7 +6290,7 @@ Migrations: `20261117100000_track132_commit_rpc_mapping_fix.sql` prepared, not a
 Edge Functions: None.
 Tests: `node --test tests/track132-operational-import-contract.test.mjs` passed 4/4; migration preflight passed; `git diff --check` passed. Live Production reproduction was attempted through Chamah Daycare 0.0.2 but the connector returned `Session terminated` before the RPC call reached the batch.
 Production impact: None; no child data, approvals, or canonical records changed.
-Commit SHA: Pending.
+Commit SHA: `5c90597` (implementation; completion documentation commit follows this entry).
 Branch: `codex/track121-oauth-login-resume`.
 Preview URL: None.
 Production URL (if deployed): `https://chamah-portal.vercel.app` — not changed.
@@ -6334,6 +6370,25 @@ Preview URL: None.
 Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp`.
 Blockers: The active 0.0.2 connector is not callable from the current tool registry; available commit calls fail before producing a Vercel request. One connector-session/tool-registry refresh is required.
 Next recommended TRACK: Refresh the active Chamah Daycare 0.0.2 connector session, invoke the unchanged first batch through MCP, then retry and read back all five batches with persisted child and audit counts.
+
+# TRACK137 — Read-only operational batch discovery (2026-11-18)
+
+TRACK: TRACK137
+Status: RELEASED — Production deployment READY; authenticated MCP invocation pending connector refresh
+Summary: Added additive `list_operational_batches` MCP discovery with entity, month, status, and source filters. The read-only RPC returns batch identity, entity, source, month, row count, status, approval ID/validity, commit timestamp, and duplicate/conflict indicators.
+Root cause: The Production MCP exposed only single-batch lookup and had no safe read-only batch discovery operation.
+Files changed: api/mcp.js; supabase/migrations/20261118000000_track137_operational_batch_discovery.sql; tests/track137-operational-batch-discovery.test.mjs; PROJECT_LOG.md
+Database changes: Additive read-only RPC and authenticated execute grant applied to Production project `vyyfuaqmbxvfqgbfqooc`; no business rows changed.
+Migrations: `20261118000000_track137_operational_batch_discovery.sql` applied directly as `track137_operational_batch_discovery`.
+Edge Functions: None.
+Tests: Targeted MCP tests 13/13; `npm run contract:check` passed; migration preflight passed 115 ordered migrations; syntax and diff checks passed. Production RPC signature read back successfully. Authenticated live MCP invocation was not completed because the current connector registry has not refreshed to expose the new tool.
+Production impact: Production database has the additive read-only RPC; Vercel Production deployment `dpl_UYhif6YSzei4WpLHYgppWwq6J9ZZ` is READY. No batches, approvals, commits, employees, payroll, or business data changed.
+Commit SHA: `d47c9137123182cd31585ecc4bbee648b36ea12e`.
+Branch: codex/track121-oauth-login-resume
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal-td1i60ujd-chamah.vercel.app/api/mcp` (READY Production deployment); canonical `https://chamah-portal.vercel.app/api/mcp` remains externally scope-blocked.
+Blockers: Authenticated live MCP invocation requires connector/tool-registry refresh; canonical domain ownership remains externally scope-blocked.
+Next recommended TRACK: Refresh the Production connector, invoke `list_operational_batches` read-only, then inventory existing Production batches.
 # TRACK135 — Complete Production MCP Operations, Commit, and Deletion (2026-11-17)
 
 TRACK: TRACK135
@@ -6389,3 +6444,861 @@ Preview URL: None
 Production URL (if deployed): None
 Blockers: Canonical `chamah-portal.vercel.app` ownership/read-back is externally blocked: project-domain lookup returned 404 and apex project-domain lookup returned 403 for the connected Vercel scope. The temporary `.track136-release` project is confirmed `live:false`, serves only its own domains, and is not the Production alias; no supported project-delete capability is available. No connector refresh is required for BACKWARD_COMPATIBLE contract 1.0.0.
 Next recommended TRACK: Vercel owner grants access to the domain-owning scope and provides the supported cleanup path for `.track136-release`; no application or database work remains.
+TRACK: INTERNAL
+Status: Implemented; Preview deployment not performed
+Summary: Fixed the operational preview wrapper so source-backed collection_receipts imports are not incorrectly rejected for missing correction-only provenance fields. Added additive receipt lineage/month/date-availability fields while preserving contract version 1.0.0 and existing approval/commit flow.
+Root cause: api/mcp.js unconditionally validated reason, affected_records, and historical_impact for every preview, conflating correction provenance with import provenance.
+Files changed: api/mcp.js; supabase/migrations/20261118120000_track138_collection_receipt_ingestion_metadata.sql; tests/track138-collection-receipts-preview.test.mjs
+Database changes: Additive collection_receipts metadata columns and indexes; receipt_date is nullable so unavailable exact payment dates are not invented.
+Migrations: 20261118120000_track138_collection_receipt_ingestion_metadata.sql (not applied)
+Edge Functions: None
+Tests: Focused and related Node tests passed (18/18); build passed; migration preflight passed (116 migrations). Complete npm qa blocked by existing Windows spawn EINVAL; direct all-file node invocation is invalid for Playwright suites and produced 40 runner-context failures unrelated to this change.
+Production impact: None; no deployment or business data changes.
+Commit SHA: Not committed
+Branch: current working branch
+Preview URL: None
+Production URL (if deployed): None
+Blockers: Preview migration/application deployment requires the existing isolated Preview workflow and environment verification.
+Next recommended TRACK: Apply migration and deploy only to isolated Preview, then run the Business chat collection-receipts preview acceptance.
+
+TRACK: INTERNAL
+Status: Implemented; not deployed
+Summary: Added additive environment/issuer consistency safeguards, a read-only runtime health route, legacy-project fallback blocking, and focused consistency tests. Updated browser OAuth/client build placeholders to the active iws project while preserving MCP contract 1.0.0.
+Root cause: MCP, metadata, browser OAuth consent, and build logic retained silent fallback or embedded configuration for the previous Supabase project.
+Files changed: api/runtime-consistency.js; api/runtime-health.js; api/mcp.js; api/mcp-oauth-metadata.js; chamah-manager-portal/new/app.js; chamah-manager-portal/new/oauth-consent.js; scripts/build.mjs; vercel.json; tests/runtime-consistency.test.mjs; tests/track119-daycare-ingestion.test.mjs; PROJECT_LOG.md
+Database changes: None
+Migrations: None
+Edge Functions: None
+Tests: Focused consistency/OAuth tests 12/12; all repository Node contract/regression tests 86/86; MCP contract gate passed; build passed; npm qa wrapper blocked by existing Windows spawn EINVAL.
+Production impact: None; no deployment, OAuth approval, business data, batches, approvals, audits, permissions, or tables changed.
+Commit SHA: Not committed; current HEAD 37b80603393a3cf61b5a868e0dd35e1bc3e8b62f
+Branch: codex/track121-oauth-login-resume
+Preview URL: None
+Production URL (if deployed): None
+Blockers: Safeguards are not live until a separately authorized deployment is made; live verification below reflects the existing deployment only.
+Next recommended TRACK: Deploy this safeguard-only change through the approved Production release workflow, then call /api/runtime-health and repeat live MCP/OAuth checks.
+
+TRACK: INTERNAL
+Status: Deployed; authenticated MCP connector verification blocked
+Summary: Safeguard commit deployed to the canonical Chamah alias and verified live runtime consistency, protected-resource metadata, and MCP route behavior.
+Root cause: None; deployment completed successfully.
+Files changed: PROJECT_LOG.md
+Database changes: None
+Migrations: None
+Edge Functions: None
+Tests: Existing commit validation remained green; live runtime-health returned ok=true; canonical OAuth metadata returned the iws issuer; MCP route returned the expected unauthenticated 405 challenge.
+Production impact: Safeguard-only deployment; no business data, batches, approvals, audits, permissions, OAuth passwords, or database records changed.
+Commit SHA: 182d91e46a5fb51deda11fc2fb42ac6e2ddd6873 (deployment dpl_F6SgVVkjp1c9x437kJaKJhtoAoJ2)
+Branch: codex/track121-oauth-login-resume
+Preview URL: None
+Production URL (if deployed): https://chamah-portal.vercel.app
+Blockers: Connected Chamah production MCP tools returned an internal connector error, so authenticated get_profile, operational_catalog, child search, and source-only funding preview were not independently verified through the connector.
+Next recommended TRACK: Refresh or repair the connected production MCP authorization, then rerun read-only authenticated tool verification without creating a batch.
+
+TRACK: INTERNAL
+Status: Implemented; pending deployment
+Summary: Closed OAuth runtime/build configuration, required the active Supabase URL, issuer, and publishable key, aligned OAuth/browser regression fixtures to project iwsbjudahtjyigecymzd, and added same-project consent assertions.
+Root cause: Runtime consistency silently defaulted missing configuration, and the build allowed a missing publishable key, leaving OAuth consent unable to read authorization details reliably from the active project.
+Files changed: api/runtime-consistency.js; scripts/build.mjs; .env.example; tests/runtime-consistency.test.mjs; tests/oauth-mcp-reconciliation.test.mjs; tests/oauth-login-resume.spec.mjs; tests/new-portal-auth.spec.mjs; tests/new-portal-foundation.spec.mjs; tests/new-portal-sections.spec.mjs; tests/new-portal-test-data.mjs; tests/portal-permissions.spec.mjs; tests/accounting-navigation.spec.mjs; tests/track034-bank-continuous-loading.spec.mjs; tests/track111-live-acceptance.mjs; tests/track115-authenticated-mcp-e2e.mjs; PROJECT_LOG.md
+Database changes: None
+Migrations: None
+Edge Functions: None
+Tests: Focused OAuth/runtime tests 10/10; git diff --check passed; full suite/build pending.
+Production impact: No production change yet; Vercel issuer environment variable added for production and preview only. No business data, batches, approvals, audits, permissions, plugin identity, or endpoint changed.
+Commit SHA: Pending
+Branch: codex/track121-oauth-login-resume
+Preview URL: None
+Production URL (if deployed): https://chamah-portal.vercel.app
+Blockers: None known.
+Next recommended TRACK: Deploy and verify runtime-health, metadata, consent request readability, and authenticated get_profile through the existing Business connector.
+
+### TRACK150 — Diagnose and repair MCP OAuth authorization flow
+
+TRACK: TRACK150
+Status: IMPLEMENTED — local fix verified; deployment pending
+Summary: Added the missing Preview-only OAuth diagnostic endpoint and correlation-safe consent error reporting. Live evidence identified the current `chamah-director-preview.vercel.app` deployment serving the legacy Supabase issuer, while the authoritative repository configuration targets `iwsbjudahtjyigecymzd`.
+Root cause: Deployment drift: protected-resource discovery advertised `https://vyyfuaqmbxvfqgbfqooc.supabase.co/auth/v1`, so ChatGPT discovered and used the wrong OAuth authorization server. The consent page then surfaced only the generic Hebrew failure message.
+Files changed: api/oauth-diagnostics.js; chamah-manager-portal/new/oauth-consent.js; tests/oauth-mcp-reconciliation.test.mjs; PROJECT_LOG.md
+Database changes: None.
+Migrations: None.
+Edge Functions: None.
+Tests: Focused OAuth/runtime tests 11/11; `npm run contract:check`; build with authoritative isolated Supabase configuration; live protected-resource metadata and MCP route inspection. Full OAuth approval/token exchange and authenticated `get_profile` remain pending deployment and connector execution.
+Production impact: None. No database, business data, OAuth client, existing connection, or business-data operation changed.
+Commit SHA: Pending.
+Branch: codex/oauth-canonical-host.
+Preview URL: https://chamah-director-preview.vercel.app/api/mcp
+Production URL (if deployed): None.
+Blockers: Deployment and non-business connector verification remain.
+Next recommended TRACK: Deploy the reviewed commit to the existing Preview project, verify all discovery metadata, then perform one non-business OAuth connection and read-only `get_profile` call.
+
+### TRACK151 — Fix isolated Preview OAuth resource metadata
+
+TRACK: TRACK151
+Status: IMPLEMENTED — Preview deployed and verified
+Summary: Made the protected-resource URL derive from `CHAMAH_MCP_ORIGIN`, preserving the canonical Production URL as the fallback and allowing the isolated Preview project to advertise its own MCP resource.
+Root cause: `api/mcp-oauth-metadata.js` and `api/mcp.js` hardcoded `https://chamah-portal.vercel.app` for the resource and bearer challenge; the OAuth issuer was independently correct and was not the source of the mismatch.
+Files changed: api/runtime-consistency.js; api/mcp-oauth-metadata.js; api/mcp.js; api/runtime-health.js; tests/oauth-mcp-reconciliation.test.mjs; PROJECT_LOG.md
+Database changes: None.
+Migrations: None.
+Edge Functions: None.
+Tests: Focused OAuth/runtime tests 12/12; `npm run contract:check`; `npm run build` with verified Preview Supabase configuration and Preview MCP origin; Preview deployment READY; protected-resource metadata and runtime-health verified; existing Preview MCP `get_profile` succeeded read-only.
+Production impact: None; no Production project, data, schema, permissions, or existing MCP connection changed.
+Commit SHA: a8bc103fe3daa3279505d7d68027638f95917192.
+Branch: codex/oauth-canonical-host.
+Preview URL: https://chamah-director-preview.vercel.app/api/mcp
+Production URL (if deployed): None.
+Blockers: None.
+Next recommended TRACK: None.
+# Runtime identity reference
+
+Current runtime identities are maintained only in `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`. TRACK entries remain historical evidence and must not override the registry.
+
+### TRACK: INTERNAL — bank report preparation policy
+
+TRACK: INTERNAL
+Status: Implemented locally; deployment and live database read-back blocked by runtime registry isolation gate
+Summary: Added a versioned database policy and preparation-only bank report staging workflow for the secretary, with deterministic source fingerprints, provenance preservation, explicit review statuses, audited policy reads, API/edge access, and an MCP policy-read tool.
+Root cause: No dedicated database-backed policy and preparation boundary existed separate from the canonical bank upload/import workflow.
+Files changed: `AGENTS.md`; `PROJECT_LOG.md`; `api/mcp-operational-workspace.js`; `supabase/migrations/20261123100000_bank_report_preparation_policy.sql`; `supabase/functions/portal-bank-report-preparation/index.ts`; `chamah-manager-portal/new/bank-report-preparation.js`; `tests/bank-report-preparation-policy.test.mjs`.
+Database changes: Additive policy, preparation batch, and preparation row tables; active seeded policy version 1 effective 2026-11-23; read/create authorization actions; policy and preparation RPCs. No canonical bank rows written.
+Migrations: `20261123100000_bank_report_preparation_policy.sql`.
+Edge Functions: Added `portal-bank-report-preparation`.
+Tests: Focused policy test 3/3; MCP contract check passed; migration preflight passed 123 ordered migrations; Node syntax check passed. Build attempted with Preview mode but requires runtime environment variables and was not completed.
+Production impact: None. No Preview or Production migration, deployment, approval, commit, bank account, or bank transaction write performed.
+Commit SHA: Pending.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): None.
+Blockers: Runtime registry marks the configured Preview Supabase project as isolation-unverified/blocked for business-data use; live migration/read-back and deployment require verified isolated environment and approval.
+Next recommended TRACK: Verify an approved isolated Business-data Preview identity, apply the additive migration there, and perform authenticated policy/preparation read-back without enabling upload or commit.
+
+### TRACK: INTERNAL — canonical lineage and business-question resolver
+
+TRACK: INTERNAL
+Status: Implemented locally; database application and deployment blocked by runtime registry isolation gate
+Summary: Added the permanent additive lineage model for source batches/rows, canonical entity links, and unresolved review items, plus a read-only natural-language canonical query resolver. Extended operational fan-out evidence to preserve source batch, file, sheet, row, record ID, original payload, reporting month, and fingerprint.
+Root cause: Existing staged ingestion and child reconciliation were domain-specific and did not provide one durable lineage/review contract or one general business-question read surface.
+Files changed: `api/mcp-operational-workspace.js`; `api/operational-fanout.js`; `supabase/migrations/20261123120000_canonical_lineage_and_query_resolver.sql`; `tests/operational-fanout.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Additive `canonical_source_batches`, `canonical_source_rows`, `canonical_entity_links`, and `review_items` tables with RLS/default deny; read-only `portal_mcp_query_business_question` RPC. No business data written.
+Migrations: `20261123120000_canonical_lineage_and_query_resolver.sql`.
+Edge Functions: None.
+Tests: Node syntax checks passed; operational fan-out tests 5/5 passed; migration preflight passed 124 ordered migrations. Live SQL apply/read-back not run.
+Production impact: None. No Preview or Production migration, deployment, approval, commit, permission, RLS, or business-data write performed.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): None.
+Blockers: Runtime registry marks the configured Preview Supabase project as isolation-unverified/blocked for business-data use; live migration/read-back and future historical backfill require a verified isolated Business-data Preview and Director-approved operational backfill scope.
+Next recommended TRACK: Verify isolated Business-data Preview, apply migration, run authenticated read-back and idempotent backfill previews for existing source batches, then approve controlled commit.
+
+### TRACK: INTERNAL — Production inventory MCP catalog registration
+
+TRACK: INTERNAL
+Status: Implemented locally; Production deployment and live catalog verification pending
+Summary: Registered the Director-only, read-only Production inventory scan contract in the operational catalog migration and added contract coverage for schema, bearer forwarding, project pinning, and catalog outputs.
+Root cause: The API handler wiring existed locally, but the database-backed operational MCP catalog did not advertise `production_inventory_scan`.
+Files changed: `supabase/migrations/20261124090000_production_inventory_mcp_catalog.sql`; `tests/production-inventory-catalog-contract.test.mjs`.
+Database changes: Additive catalog function replacement only; not applied to Production. No canonical data writes.
+Migrations: `20261124090000_production_inventory_mcp_catalog.sql` (not deployed).
+Edge Functions: None.
+Tests: Focused contract and bearer-boundary tests passed 9/9; `git diff --check` passed.
+Production impact: None. No scan, allowlist, backfill, approval, commit, permission, RLS, or canonical business-data change performed.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): None.
+Blockers: Live Production catalog remains unverified until the migration is reviewed/deployed through approved change control and the authenticated catalog is read back.
+Next recommended TRACK: Deploy only the reviewed catalog registration, refresh the authenticated Production MCP catalog, verify the tool contract live, then separately authorize any scan.
+
+### TRACK: INTERNAL — Permanent period/context/provenance relationship model
+
+TRACK: INTERNAL
+Status: Implemented and applied to Production; current TAMA correction Preview remains unapproved and uncommitted
+Summary: Established the permanent period/context/provenance contract for operational facts, including child_id + reporting_month uniqueness semantics, conflict preservation, separate fact domains, lineage explainability, and versioned model governance.
+Root cause: Existing interval-based relationship tables and source lineage did not expose one durable contract for monthly uniqueness, business context, and reusable semantic relationships.
+Files changed: `supabase/migrations/20261124110000_canonical_period_context_relationship_model.sql`; `docs/architecture/CHAMAH_SYSTEM_RULES.md`; `docs/data/semantic-relationship-contract.md`; `docs/data/relationship-matrix.md`; `docs/data/audit-and-history-model.md`; `docs/SYSTEM_MAPPING_AND_INGESTION_SOURCE_OF_TRUTH.md`; `PROJECT_LOG.md`.
+Database changes: Additive `operational_model_registry` and RLS-protected `operational_period_relationship_facts`, versioned model record, child-month and source-fact uniqueness indexes. No business rows, canonical facts, Preview rows, approvals, or commits were created.
+Migrations: `20261124110000_canonical_period_context_relationship_model.sql` applied to Production project `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: Production migration returned success; live schema/read-back verification pending in this turn; documentation diff check pending.
+Production impact: Schema-only governance capability. Existing canonical business counts and existing Preview batches were not changed.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` unchanged.
+Blockers: The original TAMA batch still requires a new correction Preview generated against this model; existing test Preview `ad35646c-3086-4d38-a62a-7daafe822702` must not be approved or committed.
+Next recommended TRACK: Reconcile all 473 source rows against child_id + month, merge duplicate evidence rows, classify conflicting daycare assignments, keep six no-billing children and two NATIONAL_ID_NOT_FOUND rows unresolved, then create one deterministic correction Preview.
+
+### TRACK: INTERNAL — Separate billing and enrollment relationships
+
+TRACK: INTERNAL
+Status: Model updated in Production; correction Preview pending
+Summary: Added `BILLED_AT_DAYCARE` as a distinct period relationship so canonical billing evidence can support financial attribution without being misclassified as enrollment or occupancy.
+Root cause: The initial relationship model treated child/daycare evidence too narrowly and did not distinguish billing evidence from administrative enrollment evidence.
+Files changed: `supabase/migrations/20261124123000_billed_at_daycare_relationship_type.sql`; `docs/data/semantic-relationship-contract.md`; `docs/architecture/CHAMAH_SYSTEM_RULES.md`; `PROJECT_LOG.md`.
+Database changes: Expanded the relationship-type check constraint and updated model registry v1.0.0. No canonical business rows or government-funding records changed.
+Migrations: `20261124123000_billed_at_daycare_relationship_type.sql` applied to Production.
+Edge Functions: None.
+Tests: Production read-only join verified 467 same-child/same-month billing matches and zero daycare conflicts; bounded lineage readback returned rows after retry.
+Production impact: Governance/schema only; no approval or commit.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` unchanged.
+Blockers: Preview rows must be constructed from the 467 canonical billing matches and fully read back before approval/commit.
+Next recommended TRACK: Create and reconcile one deterministic BILLED_AT_DAYCARE Preview; keep enrollment unresolved and exclude the two unmatched identities.
+
+### TRACK: INTERNAL — Billing-backed relationship Preview and lineage readback repair
+
+TRACK: INTERNAL
+Status: PREVIEWED; approval and commit intentionally not performed
+Summary: Verified 467 canonical billing matches, created one deterministic `BILLED_AT_DAYCARE` Preview under model v1.0.0, and repaired the bounded status lineage counter to equal readable lineage rows.
+Root cause: The generic Preview RPC retained a 100-row limit/expensive matcher, and status lineage was reported as a boolean provenance flag rather than row count.
+Files changed: `supabase/migrations/20261124130000_preview_period_relationship_fact_contract.sql`; `supabase/migrations/20261124131500_relationship_fact_preview_match_fast_path.sql`; `supabase/migrations/20261124133000_relationship_fact_preview_batch_limit.sql`; `supabase/migrations/20261124134500_bounded_batch_status_lineage_count_fix.sql`; `PROJECT_LOG.md`.
+Database changes: Preview contract exposure for `operational_period_relationship_facts`, 1,000-row deterministic Preview path, and corrected lineage count. No canonical relationship facts or government-funding records were committed.
+Migrations: Applied to Production project `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: 467 billing matches; 467 unique child/month keys; zero daycare conflicts; Preview readback 467 staged and 467 lineage rows; no approval or commit.
+Production impact: Existing canonical business counts unchanged; Preview batch `d0a5af1f-7e7d-4ed9-b39a-3b66b3afacd7` is READY and unapproved.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` unchanged.
+Blockers: Approval/commit remain out of scope until Director reviews the exact 467-row Preview and confirms the relationship-fact persistence contract.
+Next recommended TRACK: Re-read status after the lineage-count migration, reconcile the exact digest and protected counts, then obtain separate explicit approval before any commit.
+
+### TRACK: INTERNAL — Cross-batch operational exception registry
+
+TRACK: INTERNAL
+Status: Implemented and verified in Production; no canonical business mutation
+Summary: Added an additive cross-domain exception registry, immutable exception history, idempotent batch registration, real-data classification, resolution contract, and readback RPCs. Registered the current batch’s two unresolved identities and six missing-billing relationship exceptions.
+Root cause: Unresolved rows were visible only inside individual batch evidence and lacked a durable cross-batch management and resolution surface.
+Files changed: `supabase/migrations/20261124150000_operational_exception_registry.sql`; `supabase/migrations/20261124153000_operational_exception_resolution_and_classification.sql`; `supabase/migrations/20261124154500_operational_exception_model_registry.sql`; `docs/data/exception-management-contract.md`; `docs/architecture/CHAMAH_SYSTEM_RULES.md`; `PROJECT_LOG.md`.
+Database changes: Additive `operational_exceptions`, `operational_exception_history`, constraints, indexes, RLS default-deny, read/list/get/register/resolve RPCs, and model registry metadata. Eight real exceptions registered; no existing canonical fact changed.
+Migrations: Applied to Production project `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: Eight exceptions registered; idempotent replay returned zero new rows; counts verified by type/status/month; 467 `BILLED_AT_DAYCARE` facts, 476 funding records, 425 children, and 830 billing records unchanged.
+Production impact: Exception infrastructure and exception-registry rows only. Routing, URLs, branch, deployment, permissions, RLS policy intent, committed batches, approvals, and relationship facts unchanged.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` unchanged.
+Blockers: MCP tool catalog exposure for the new exception RPCs was not redeployed; equivalent authenticated Supabase RPC readback is available and verified.
+Next recommended TRACK: Expose the exception read RPCs in the fixed Production MCP catalog, then test authenticated list/get/filter/history through that same route.
+
+### TRACK: INTERNAL — Forensic batch lifecycle reconciliation
+
+TRACK: INTERNAL
+Status: COMMITTED metadata corrected and verified; exception MCP catalog exposure deferred
+Summary: Proved the historical batch commit from approval consumption, authorization SUCCESS, committed-record readback, commit timestamp/digest, and record audit. Corrected only lifecycle metadata from READY to COMMITTED and preserved the correction in append-only history.
+Root cause: A legacy TAMA conflict-resolution trigger forced status back to READY, and the status counter treated 473 eligible rows versus 475 committed result rows as an unconditional mismatch despite two preserved unresolved rows.
+Files changed: `supabase/migrations/20261124160000_operational_batch_lifecycle_reconciliation.sql`; `supabase/migrations/20261124161500_allow_proven_committed_batch_lifecycle.sql`; `supabase/migrations/20261124163000_tama_committed_count_reconciliation_flag_fix.sql`; `PROJECT_LOG.md`.
+Database changes: Additive lifecycle history and security-definer metadata reconciliation; trigger/status calculation compatibility fixes. No canonical business records, relationship facts, funding records, approvals, or source rows changed.
+Migrations: Applied to Production project `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: Historical evidence reconciled; status now COMMITTED; 473 staged/lineage, 2 unresolved, 475 committed, 473 record audit, 5 authorization audit; all integrity flags false.
+Production impact: Batch metadata only; 467 `BILLED_AT_DAYCARE` facts and protected counts unchanged.
+Commit SHA: `9f71cdb6e669ecb3b12e9b5dedea7181a60d45af` (working tree changes uncommitted).
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` unchanged.
+Blockers: The live Production MCP catalog does not expose the four exception RPC tools, and no deployment was authorized/created in this step; Supabase RPC equivalents remain available and verified.
+Next recommended TRACK: Add the four read/registry RPCs to the existing Production MCP handler and deploy only through the fixed Production release process.
+
+TRACK: INTERNAL
+Status: PREVIEWED
+Summary: Added the additive EMPLOYEE_PAYROLL period-fact contract, persisted the fact-first/relationship-later registry rule, reconciled payroll, billing, and collections, registered unresolved secondary-relationship exceptions, and created a deterministic payroll relationship Preview.
+Root cause: Canonical payroll facts existed without evidenced daycare/role relationships; billing lacked enrollment links and collections lacked exact payment dates. The live Production MCP catalog also does not expose the existing exception RPCs.
+Files changed: supabase/migrations/20261124173000_employee_payroll_relationship_contract.sql; docs/data/exception-management-contract.md; docs/architecture/CHAMAH_SYSTEM_RULES.md; PROJECT_LOG.md
+Database changes: Additive EMPLOYEE_PAYROLL relationship type and employee/month uniqueness; fact-first registry rule; 264 payroll, 830 billing, and 766 collection exceptions registered.
+Migrations: 20261124173000_employee_payroll_relationship_contract.sql applied to Production.
+Edge Functions: None.
+Tests: Production payroll readback 264 rows; 255 linked and 9 unresolved; Preview readback 255/255 with unique employee/month keys; protected counts unchanged in readback.
+Production impact: No canonical business facts changed; exception infrastructure rows and one non-committal Preview batch were created.
+Commit SHA: 9f71cdb6e669ecb3b12e9b5dedea7181a60d45af
+Branch: codex/oauth-canonical-host
+Preview URL: None
+Production URL (if deployed): https://chamah-portal.vercel.app/api/mcp (no deployment)
+Blockers: Live Production MCP tools/list still omits portal_mcp_list_operational_exceptions, portal_mcp_get_operational_exception, portal_mcp_register_batch_exceptions, and portal_mcp_resolve_operational_exception; exposing them requires the prohibited deployment step. No approval or commit performed.
+Next recommended TRACK: Add the exception tools to the fixed Production handler and redeploy only after explicit deployment authorization; then verify tools/list and readback.
+
+TRACK: EMPLOYEE-PAYROLL-RELATIONSHIPS-2026-11-24-001
+Status: COMMITTED and Production-verified
+Summary: Corrected relationship-fact provenance typing and retried the unchanged approved payroll batch through canonical Production.
+Root cause: `source_row_id` and `applied_rule_id` were declared UUID while staged payroll values are textual provenance/rule keys; generic commit mapping therefore attempted invalid UUID casts.
+Files changed: `supabase/migrations/20261124183000_relationship_fact_text_provenance.sql`; `supabase/migrations/20261124183100_relationship_fact_rule_key_text.sql`; `tests/employee-payroll-relationship-commit-contract.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Production relationship-fact `source_row_id` and `applied_rule_id` are TEXT; the source-row UUID foreign key was removed because filename/row tokens are not canonical source-row UUIDs. `relationship_fact_id`, `subject_id`, and other actual UUID fields remain UUID.
+Migrations: Applied to Production project `vyyfuaqmbxvfqgbfqooc` as `relationship_fact_text_provenance` and `relationship_fact_rule_key_text`.
+Edge Functions: None.
+Tests: Focused regression PASS. Production batch readback: 255 staged, 255 eligible, 255 committed, 255 record-audit events, 255 lineage rows; exact digest preserved; sample `חמה 09.26 שכר.xlsx:50` preserved; daycare_id and role_id NULL; 9 OPEN unresolved employee-identity exceptions remain; no duplicate employee/master writes observed; protected operational counts read back unchanged.
+Production impact: Canonical Production only. Existing BILLED_AT_DAYCARE facts were not modified; payroll Preview batch remained unchanged until the authorized commit retry.
+Commit SHA: Working tree uncommitted; production database migrations applied directly under approved change. Source baseline `51dc306`.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app/api/mcp` (canonical Production endpoint; no frontend redeploy required because the fix is database-side).
+Blockers: None for this batch. Initial retry exposed and the same fix scope corrected the adjacent textual `applied_rule_id` field.
+Next recommended TRACK: None.
+## CHAMAH-LINEAGE-PRODUCTION-MIGRATION-RELEASE-2026-11-24-001
+
+Status: COMPLETE
+Summary: Reconciled the duplicate local migration version `20261124170000`; Production history contains neither duplicate, so the unapplied `fact_first_relationship_later_rule` migration was assigned unique version `20261124170500` without changing SQL or deleting history. Added the metadata-only lineage Preview audit contract fix.
+Root cause: The governed lineage Preview audit insert used `PREVIEW` and `MCP`, which were excluded by the legacy `audit_events` CHECK constraints.
+Files changed: `supabase/migrations/20261124170500_fact_first_relationship_later_rule.sql`; `supabase/migrations/20261124223000_lineage_preview_audit_contract.sql`; `tests/lineage-reconciliation-contract.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Targeted audit-contract DDL only; no business-data writes.
+Migrations: `20261124223000_lineage_preview_audit_contract.sql` applied to Production as `20261124135122_lineage_preview_audit_contract`.
+Edge Functions: None.
+Tests: Focused lineage contract tests; migration preflight and syntax checks pending final staging.
+Production impact: Metadata/audit contract only; no business-data writes.
+Commit SHA: Not created in this workspace because `.git/index` is read-only.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` — existing canonical Production deployment verified READY.
+Blockers: Repository staging/commit is blocked by read-only `.git/index`; no Vercel source deployment was required because the targeted fix is the already-exposed RPC's database audit contract.
+Next recommended TRACK: Commit the exact local migration/test/log changes when repository write access is restored.
+# CHAMAH-CALENDAR-COMPLETE-2026-11-25-001 — calculation validation
+
+The local, not-yet-integrated calendar calculation now reports an exception without a source day and a partial day exceeding scheduled hours as unresolved. Focused Node tests pass. No database, deployment, or business data was changed. Runtime identities remain governed by `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`.
+
+### TRACK: CHAMAH-MONTHLY-BANK-FEES-RULE
+
+Status: BLOCKED — corrected Production Preview and approval remain READY/UNCONSUMED; no rule committed
+Summary: Diagnosed the failed CAT-FEES Production commit, preserved the original invalid batch, created a schema-valid replacement Preview and fresh approval, and added a pure monthly six-unit proportional fee allocator with hold, rounding, lineage, date, and de-duplication behavior. No bank transactions were imported or committed.
+Root cause: The original staged rule omitted the required school-year/calendar scope and used `BANKS_AND_MONTHLY_ENROLLMENT`, which is outside the live `budget_rules_sources_check` allowlist. After correction, the live `portal_mcp_commit_operational_changes_v1` path still deterministically aborted upstream due to timeout; both batches remain READY with unconsumed approvals.
+Files changed: `chamah-manager-portal/new/actuals-calculations.js`; `tests/monthly-bank-fees-calculation.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Two staging Previews and two Director approvals; zero committed `budget_rules`; zero bank-transaction writes.
+Migrations: None.
+Edge Functions: None.
+Tests: `node --test tests/monthly-bank-fees-calculation.test.mjs` — 3 passed, 0 failed.
+Production impact: No canonical business rule stored. Protected readback at 2026-11-25 09:19 UTC: `budget_rules=46`, `bank_transactions=0`, `bank_accounts=5`; unchanged by this task.
+Commit SHA: `6b8eb10682eee0731e54da33f1e062cf5cdfea6e` workspace HEAD; task changes uncommitted.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` unchanged.
+Blockers: Production commit RPC `portal_mcp_commit_operational_changes_v1` timed out on both the original and corrected one-row batches; diagnostics `715c6b80-7cfe-4b28-b287-9c9fc2c45c16`, `e231ae0c-c97c-4917-b985-c85ef0327738`, and `31fe3677-c6f1-42e7-aaac-40c6fcd5a122`. Corrected batch `a5f6ee32-831b-44d1-b8e5-15f1edb87c0c`, digest `b232c9a140535073cfe9b7bac2f1f242295b575777ad010c7384bcd94c3d022e`, approval `731f1b4f-eba2-4661-9fef-fa4a700b9b76` remains READY/UNCONSUMED. Live RPC/log investigation or a governed Production RPC repair is required before retry.
+Next recommended TRACK: Inspect the live Supabase RPC execution/logs and deployment timeout boundary, apply a reviewed backward-compatible commit-path repair if required, then commit only the corrected batch and perform full read-back.
+
+### TRACK: CHAMAH-MONTHLY-BANK-FEES-RULE — completion
+
+Status: COMMITTED and Production-verified
+Summary: Repaired the live generic operational commit CREATE path, committed the corrected CAT-FEES rule through the exact approved Production workflow, and verified rule, batch, digest, approval, lineage, audit, and protected counts.
+Root cause: Production `private.portal_mcp_apply_generic_row(jsonb)` supported generic UPDATE but had no generic CREATE branch, so new `budget_rules` rows could not be persisted and the MCP wrapper timed out before returning a useful diagnostic.
+Files changed: `supabase/migrations/20261125100000_generic_commit_create_path.sql`; `tests/generic-commit-create-path.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Applied Production migration `generic_commit_create_path`; committed exactly one authorized `budget_rules` row. No bank transactions or bank allocations changed.
+Migrations: `generic_commit_create_path` applied to Production at migration version `20261125092347`.
+Edge Functions: None.
+Tests: Focused allocator and CREATE-path tests passed 4/4; `node --check api/mcp.js` passed. Production read-back: batch COMMITTED, 1 staged, 1 committed, 1 record audit, 2 authorization-audit events, all integrity flags false.
+Production impact: CAT-FEES rule stored as budget rule `5de235ac-40e8-4ab6-95e5-929f4221171f`, effective 2026-09-01, six units, verified-occupancy HOLD behavior. Protected counts: budget_rules 47, bank_transactions 0, bank_accounts 5, bank_allocations 0.
+Commit SHA: `6b8eb10682eee0731e54da33f1e062cf5cdfea6e` workspace HEAD; local source changes remain uncommitted.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` unchanged; database-only repair, no frontend deployment required.
+Blockers: Automatic live allocation was not run because the task prohibited importing/changing bank transactions. The six-unit allocator is implemented and unit-tested; end-to-end automatic allocation against real Production transactions remains unverified.
+Next recommended TRACK: Run a separately authorized, source-backed bank-fee calculation/preview using verified monthly occupancy, without importing or mutating bank transactions unless explicitly authorized.
+
+# CHAMAH-CALENDAR-COMPLETE-2026-11-25-001 — draft schema
+
+Added an unapplied draft migration for versioned holiday calendars, source-backed calendar days, and effective-dated daycare assignments. It preserves the existing monthly calendar table and has no grants to client roles. The governed catalog, remaining model, and ingestion integration are incomplete; this migration is not release-ready. Local migration preflight and four calculator tests passed. Runtime identity is governed by `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`.
+
+### TRACK: CHAMAH-CALENDAR-GOVERNED-PREVIEW-COMPLETION-2026-11-25-001
+
+Status: COMPLETE — Preview connector exposure verified; calendar regression not run
+Summary: Added the missing tracked Operational Workspace fan-out dependency, added a subprocess dependency-graph regression test, deployed the exact clean commit to isolated Preview, repointed only the canonical Preview alias after health verification, refreshed the Preview plugin, and verified a fresh connector inventory.
+Root cause: `api/mcp-operational-workspace.js` required `./operational-fanout`, but `api/operational-fanout.js` existed only as an untracked local file. It was not ignored or excluded by Vercel configuration, so the Git-integrated deployment artifact could not resolve the module.
+Files changed: `api/operational-fanout.js`; `tests/operational-workspace-dependencies.test.mjs`; `PROJECT_LOG.md`.
+Database changes: None.
+Migrations: None.
+Edge Functions: None.
+Tests: 16 focused Operational Workspace/fan-out/routing tests passed; syntax checks passed; deployment-specific anonymous initialization reached the expected authenticated boundary instead of a function crash; authenticated live Preview `get_profile` succeeded; plugin refresh succeeded; fresh connector session exposed 25 tools including `preview_operational_changes`.
+Production impact: None. Production project, alias, deployment, connector, data, approvals, commits, and calendar batches were untouched.
+Commit SHA: `fa8bd76d6b1a8353df6d6ff4cc6f1079d72e92b5`.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-manager-portal-v2-preview-h8dup42qt-chamah.vercel.app`; canonical connector endpoint `https://chamah-director-preview.vercel.app/api/mcp`.
+Production URL (if deployed): None.
+Blockers: None for connector exposure. The 859-row regression remains intentionally not run.
+Next recommended TRACK: Run the separately authorized governed 859-row Preview regression and read-back.
+
+### TRACK: CHAMAH-PRODUCTION-BANK-PREPARATION-POLICY-RECOVERY-001
+
+TRACK: CHAMAH-PRODUCTION-BANK-PREPARATION-POLICY-RECOVERY-001
+Status: PREVIEWED and Production-verified; Approval and Commit intentionally not performed
+Summary: Recovered the missing Production BANK_REPORT/PREPARATION policy gate, exposed its Director-only MCP tool, repaired compressed source-registration request sizing and bank-only set-based Preview routing, registered and read back all 247 September 2026 source rows, reconciled all 247 rows, and created/read back a corrected governed Preview.
+Root cause: Production lacked the policy migration/RPC and handler exposure. The compressed source tool was omitted from the large-request allowlist, and the generic Preview wrapper did not route bank-only batches through a set-based path. A first Preview also preserved PowerShell-mangled Hebrew source IDs and was superseded by a UTF-8-safe corrected Preview.
+Files changed: `api/mcp.js`; `supabase/migrations/20261125131439_production_bank_preparation_policy_recovery.sql`; `supabase/migrations/20261125132802_bank_preview_set_based_route_repair.sql`; `supabase/migrations/20261125140324_bank_transaction_set_based_preview.sql`; `tests/production-bank-preparation-policy-recovery.test.mjs`; `tests/bank-preview-set-based-route-repair.test.mjs`; `tests/bank-transaction-set-based-preview.test.mjs`; `tests/mcp-role-boundary.test.mjs`; `tmp/build_september_bank_preparation.py`; `PROJECT_LOG.md`. The isolated deployment package `.prod-deploy-clean/api/mcp.js` was updated for the Production release.
+Database changes: Added `operational_ingestion_rules`, active BANK_REPORT/PREPARATION policy v2, four Director-only preparation actions, protected `portal_bank_report_preparation_policy()`, optimized bank Preview functions, five canonical source-batch metadata records, 247 canonical source-row evidence records, 247 lineage-resolution metadata records, and one corrected READY Preview batch. Canonical `bank_transactions` remained 0.
+Migrations: Production history: `20261125131724 production_bank_preparation_policy_recovery`; `20261125132828 bank_preview_set_based_route_repair`; `20261125140418 bank_transaction_set_based_preview`.
+Edge Functions: None.
+Tests: Focused Node policy/role/source-envelope and bank Preview tests passed. Production policy/schema/role/grant read-back passed. Source registration read-back: 247/247 across five batches. Corrected Preview `bfdf6338-d32a-4e5e-9789-eac3cd7614d8`: READY, 247 staged/eligible/lineage, 0 unresolved/conflict/duplicate/invalid, 0 committed, 0 record audit, 0 authorization audit, approval NONE. Reconciliation digest `7b15fc0073a1331328d8e53b0a09f9813decc9f66d671d96e1fb09d1f5187368`.
+Production impact: Production MCP deployment `dpl_CqkJf8XqcLdcCHojkBUSDb9CoC6X` is READY and aliased to `https://chamah-portal.vercel.app`. Metadata/Preview only; no bank transaction, approval, or commit mutation occurred. Superseded Preview `af458e9c-6587-49db-a1f0-684a8d5e876a` remains READY and unapproved as preserved evidence of the UTF-8 transport defect.
+Commit SHA: `fa8bd76d6b1a8353df6d6ff4cc6f1079d72e92b5` workspace HEAD; task changes uncommitted in the existing dirty worktree.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app`.
+Blockers: The current connector session cached the pre-deployment tool manifest, so direct invocation of the new policy tool name could not be repeated in-session; the Director profile, deployed handler, Production RPC, active policy row, and Director-only mappings were independently verified. Workbook row `BANK-מרכזי-9-26-104` remains `NEEDS_REVIEW` because the supplied workbook has no allocation unit or budget category for that row; no value was guessed.
+Next recommended TRACK: Refresh/reconnect the Production connector to perform one live `get_bank_report_preparation_policy` call against the new manifest, and provide/confirm the missing classification for row 104 if it should be removed from review. Keep Approval and Commit separate.
+
+### TRACK: CHAMAH-PRODUCTION-BANK-PREPARATION-POLICY-RECOVERY-001 — authoritative row 104 replacement Preview
+
+TRACK: CHAMAH-PRODUCTION-BANK-PREPARATION-POLICY-RECOVERY-001
+Status: PREVIEWED and Production-verified; Approval and Commit intentionally not performed
+Summary: Reused the existing 247 registered September 2026 source movements, applied the Director-supplied authoritative corrections for rows 065, 076, 092, and the complete 15-allocation split for row 104, created a replacement governed Preview, reconciled it, and read it back through the Production MCP boundary.
+Root cause: The preceding Preview retained row 104 as `NEEDS_REVIEW` because the full allocation had not been applied to that batch. The Director then supplied the authoritative complete split and instructed replacement without re-registration.
+Files changed: `tmp/apply_authoritative_bank_corrections.py`; `tmp/september-bank-preparation-corrected-v3.json`; `PROJECT_LOG.md`.
+Database changes: Added replacement Preview batch `50806e88-b601-40a9-a9f4-691413c31b05` and metadata-only reconciliation operation `13b68245-37e6-5037-b398-c783dbe1996e`. Existing 247 source rows and five source batches were reused without re-registration. No canonical bank transaction was written.
+Migrations: None.
+Edge Functions: None.
+Tests: Production read-back returned READY, 247 staged, 247 lineage, 247 eligible, 0 unresolved, 0 committed, approval NONE, and no discrepancies. Local deterministic allocation validation found 0 imbalances across all 14 rows with explicit numeric splits; row 104 has 15 allocations totaling exactly 49,360.34 ILS against source reference 195545 and status CLASSIFIED. Reconciliation returned PREVIEWED with 247 resolved and 0 unresolved/conflict/duplicate/invalid rows.
+Production impact: Preview/reconciliation metadata only. Replacement Preview digest `f330a8064350c04182d512b911b8208f5b04080bc44b2b080c71b7c258029d7f`; reconciliation digest `69126633bb7cd89067ab488ba7b2fdb552d38d92acdaf813cb22fc85e3965812`. No Approval was requested, no Commit occurred, and canonical `bank_transactions` remained untouched.
+Commit SHA: `fa8bd76d6b1a8353df6d6ff4cc6f1079d72e92b5` workspace HEAD; task artifacts and log update remain uncommitted in the existing dirty worktree.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` (unchanged).
+Blockers: None.
+Next recommended TRACK: None until the Director separately authorizes Approval or Commit.
+
+### TRACK: CHAMAH-CALENDAR-GOVERNED-PREVIEW-COMPLETION-2026-11-25-001
+
+TRACK: CHAMAH-CALENDAR-GOVERNED-PREVIEW-COMPLETION-2026-11-25-001
+Status: Production Preview READY; Approval and Commit intentionally not performed
+Summary: Reconciled the environment-specific 859-row calendar payloads, established the source-backed Production payload, removed the quadratic calendar conflict-classification path, deployed the database migration to Production, and completed the exact Production Preview, full paginated read-back, lineage read-back, and idempotency retry.
+Root cause: `portal_mcp_preview_operational_changes_base` precomputed stable-token counts once, but `private.portal_mcp_row_conflicts_fast` used that map only for `government_funding_records`. Calendar rows fell through to `private.portal_mcp_row_conflicts`, which rescanned the full JSON row array once per row/token. A 200-row live probe took 25.356 seconds; the set-based replacement took 342 ms.
+Files changed: `supabase/migrations/20261125141754_calendar_preview_bulk_conflict_classification.sql`; `tests/calendar-preview-bulk-conflict-classification.test.mjs`; `tmp/calendar-859/generate-calendar-payload.mjs`; `tmp/calendar-859/preview-calendar-859.json`; `tmp/calendar-859/production-calendar-859.json`; `tmp/calendar-859/summary.json`; `tmp/calendar-859/diff-calendar-payloads.mjs`; `tmp/calendar-859/preview-production-row-diff.json`; `PROJECT_LOG.md`.
+Database changes: Replaced only `private.portal_mcp_row_conflicts_fast(jsonb,jsonb,jsonb)` in Production so every entity uses the already-precomputed token-count map. Added one READY staging batch `8a5761b8-d2d8-49dd-89b6-fac1a5dc900c`; no canonical calendar records were written.
+Migrations: Production `calendar_preview_bulk_conflict_classification` applied successfully from `20261125141754_calendar_preview_bulk_conflict_classification.sql`.
+Edge Functions: None.
+Tests: Focused Node tests 2/2 passed; `git diff --check` passed. Production Preview returned 859/859 READY, 0 conflicts, 859 CREATE classifications, digest `b807eecce398985464a97ee55ff370ed9d127997fb352e53145d7ea9ad41390b`. Nine staged-row pages and nine source-lineage pages accounted for indexes 0..858. Identical retry returned the same batch ID, digest, row version 1, and the database contained exactly one matching idempotency batch.
+Production impact: Production database function performance fix and Preview staging evidence only. Canonical payload record count remained 0; `approval_id`, `committed_at`, and `commit_result` remained null. Production frontend/deployment/alias was unchanged.
+Commit SHA: `a3d7782` (implementation, tests, payload and diff evidence); completion-log commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` (unchanged; database migration only).
+Blockers: None.
+Next recommended TRACK: Director review of READY batch `8a5761b8-d2d8-49dd-89b6-fac1a5dc900c`; Approval and Commit remain separately governed and were not requested or run.
+
+### TRACK: CHAMAH-TAMAT-GOVERNED-WRITE-INFRASTRUCTURE-2026-11-27-001
+
+TRACK: CHAMAH-TAMAT-GOVERNED-WRITE-INFRASTRUCTURE-2026-11-27-001
+Status: COMPLETE — Production connector verified; no TAMAT business records changed
+Summary: Added `government_funding_records` and `child_discrepancies` to the authenticated operational catalog and existing Preview → Reconciliation → Approval → Commit → Read-back workflow. Added create/update support, daycare reassignment for both entities, report reassignment for funding records, deterministic stable-key matching, fail-closed duplicate ambiguity, explicit-record duplicate correction with `row_version`, preserved previous-value audit evidence, authoritative funding-amount validation, RLS/grant hardening, and required foreign-key/concurrency indexes.
+Root cause: Private entity metadata existed, but both entities were omitted from the public catalog; deterministic matching did not route them; `child_discrepancies` lacked `row_version`; isolated Preview also lacked funding `row_version` because of environment drift.
+Files changed: `supabase/migrations/20261127132844_govern_tamat_funding_and_discrepancy_writes.sql`; `supabase/migrations/20261127133204_govern_tamat_funding_row_version_compatibility.sql`; `tests/tamat-governed-write-support.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added idempotent `row_version` compatibility, version triggers, FK/concurrency indexes, wrapped governed entity metadata/matching/generic-apply/catalog functions, authoritative source-field validation, schema cache notification, and catalog capabilities. No existing business row was inserted, updated, archived, reassigned, or deleted.
+Migrations: Preview and Production `govern_tamat_funding_and_discrepancy_writes`; Preview and Production `govern_tamat_funding_row_version_compatibility`.
+Edge Functions: None.
+Tests: 13/13 focused Node governance/regression tests passed. Isolated Preview transaction verified funding/discrepancy create and update, report reassignment, row-version increments, prior-value capture, authoritative-amount rejection, and duplicate ambiguity rejection; rollback read-back returned zero fixture rows. Authenticated Preview and Production catalog read-back exposed both entities. Production RLS, zero direct public/anon/authenticated grants, row-version columns, triggers, and migration history were verified.
+Production impact: Database infrastructure and connector catalog only. Protected pre/post counts remained funding 476 and discrepancies 257. Report 1 remained 269 linked records with report digest `bd52256b93c10e82507d78815a4b1ed2f5e8aea4dd89fdc56f1330b667ea90ad` and records digest `713638948227eea5a6491bc846a5c49cd4835b9f4449e7949f5a1c7728522333`. Report 2 remained 1 linked record with report digest `7c25697a97b6246238f2a0e13361f25c9ae18b8ea3e0c877996aeacd777f1b09` and records digest `5cd8a0073428e009284a9f9cf241e8fc0de66118ed57e78c2a85bc6e00efb65c`.
+Commit SHA: `aedc9bc05880c66700d2b2d6d3c188beb96b01da` (implementation and tests); completion-log commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration and authenticated connector catalog verified; no frontend deployment required).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (database migration and authenticated connector catalog verified; frontend alias unchanged).
+Blockers: None.
+Next recommended TRACK: Use the exposed governed tools for a separately authorized TAMAT correction Preview and reconciliation; Approval and Commit remain explicit Director-controlled stages.
+
+### TRACK: INTERNAL — PRODUCTION MCP LARGE COMMIT TIMEOUT
+
+TRACK: INTERNAL
+Status: COMPLETE — Production deployed and authenticated read-only verification passed
+Summary: Extended only the Supabase request timeout used by `commit_operational_changes` from 10 seconds to 120 seconds while retaining the 10-second default for every other MCP Supabase request. Deployed the change to the verified `chamah-portal` Production project and performed read-only authenticated verification; the supplied business batch was not committed.
+Root cause: The shared MCP/API Supabase fetch wrapper applied `AbortSignal.timeout(10000)` to the long-running `portal_mcp_commit_operational_changes_v1` call, aborting governed large-batch commits before the database operation could finish.
+Files changed: `api/mcp.js`; `tests/operational-commit-timeout.test.mjs`; `PROJECT_LOG.md`.
+Database changes: None. Supplied batch `2c5efaf1-c1f3-4730-bd3a-2da86fc08d1c` remained READY with 245 staged, 245 lineage, 245 eligible, 0 committed, and digest `c8b9ccec83dec7701b7e462eb537f73f4fa102b5d34d44f563ba07a298fa2711` at post-deployment read-back.
+Migrations: None.
+Edge Functions: None.
+Tests: New focused timeout/governance tests 3/3 passed; related TRACK120 and TAMAT governance tests passed; `node --check api/mcp.js` and `git diff --check` passed. One unrelated pre-existing TRACK132 assertion expects MCP server version `1.6.0` while source is already `1.7.0`. Local build correctly failed closed without required Production environment variables; Vercel Production build succeeded and deployment reached READY. Authenticated live `get_profile` returned `DIRECTOR`; live `get_operational_batch_status` and connector tool discovery succeeded without mutation.
+Production impact: Production MCP only. `commit_operational_changes` now uses a 120,000 ms client abort timeout; all other Supabase MCP requests retain 10,000 ms. Deployment `dpl_97CvKZox4Tuhuke6BgE3Lz2RFQWw` is READY and assigned to `https://chamah-portal.vercel.app`. No business data, approval semantics, authorization, idempotency, digest, or canonical logic changed. Post-deployment approval read-back reported `EXPIRED` and unconsumed with `next_action=REQUEST_NEW_APPROVAL`; no Commit was attempted.
+Commit SHA: `c63808e0c12e5bab923e0dd90b6959c3028d539d` (deployed implementation and focused test); completion-log commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None.
+Production URL (if deployed): `https://chamah-portal.vercel.app` (deployment `dpl_97CvKZox4Tuhuke6BgE3Lz2RFQWw`).
+Blockers: The supplied approval is now expired; a new governed approval is required before ChatGPT can resume Commit. This code/deployment task has no blocker.
+Next recommended TRACK: ChatGPT obtains a fresh Director approval for the unchanged batch/digest, then performs Commit and persisted read-back. Codex must not perform that business Commit in this TRACK.
+
+### TRACK: INTERNAL — PRODUCTION CALCULATION-RULE MCP RESTORATION AND TAMAT REPORT 1 CORRECTIVE PREVIEW
+
+TRACK: INTERNAL
+Status: Production MCP restored and corrective Preview READY; Approval and Commit intentionally not performed
+Summary: Restored the existing governed calculation-rule MCP family in the Production handler, deployed it to the canonical Production Vercel project, verified authenticated Director calls, prepared a governed Rule 72 amendment Preview, verified October Report 1 source retro markers, and prepared a 43-record metadata-only corrective Preview. No calculation-rule version or Report 1 correction was approved or committed.
+Root cause: Production `api/mcp.js` omitted the calculation-rule tool schemas and dispatch routes even though the connected catalog and existing Supabase RPC contracts exposed the governed rule family. The committed October Report 1 records preserved receipt facts but did not preserve adjacent retro markers as month-by-month entitlement detail.
+Files changed: `api/mcp.js`; `tests/mcp-calculation-rule-routing.test.mjs`; `PROJECT_LOG.md`. The Production release staging copy `.prod-deploy-clean/api/mcp.js` was updated only to isolate the authorized deployment from the unrelated dirty worktree.
+Database changes: Added Rule 72 Preview batch `1369b40f-2ba9-4cef-ac18-b81b909c99b0` with digest `1238f46a52a531051d16563d8b199e205b731c4c6bb0eabdb789062576e7e138`; added Report 1 corrective Preview batch `803080d1-9992-43e0-bbc8-835c56c9e499` with digest `f6672a15bc0902a3c38e8e406d236d9f543cd1ff354de47ef17364b8b727c92b`. Both remain unapproved and uncommitted. Canonical Report 1 data was unchanged.
+Migrations: None.
+Edge Functions: None.
+Tests: Focused contract/governance suite passed 18/18. Full Node suite passed 181/189; eight failures are existing stale/dirty-worktree contract failures covering registry fixture identity, duplicate Supabase definitions, built asset contract tokens, opaque-error fixture, two Production inventory/cursor fixtures, canonical Supabase selection, and the legacy MCP version assertion. Production build completed. Live authenticated `get_profile` returned `DIRECTOR`; `list_calculation_rules` and `read_calculation_rule` became callable; Rule 72 stable-key read-back returned approved version 1. Corrective Preview read-back returned READY with 43 staged, 43 lineage, 43 eligible, 0 unresolved, 0 committed, approval NONE, and no integrity flags. Canonical pre/post read-back remained 245 records, total 262,867 ILS, all `funding_month=2026-10-01`, and 0 committed retro enrichments.
+Production impact: Production MCP deployment `dpl_21i6gLkJL4hXaNpAQis6pYm2d5cq` is READY and assigned to `https://chamah-portal.vercel.app`. The live health endpoint verifies the canonical Production resource and Supabase issuer. The deployment was a local overlay based on workspace HEAD `c8dcc7874a0117dbac23e631c833001af6104a58`; the configured runtime `build_commit` remains `fbacdf6a51436870c31ebc399026140d71c78952`, so Git commit identity is not claimed as verified for this overlay. Report 1 source verification found 43 adjacent retro markers: 25 with a nonzero receipt/current-entitlement difference and 18 with zero government financial movement. Every staged entitlement component reconciles to the unchanged receipt amount. Invalid Report 2 batch `22c81e2e-67cd-4929-903b-5e0976f00901` remains READY, approval NONE, committed 0, and must not be approved or committed.
+Commit SHA: None for the uncommitted implementation overlay. Workspace base HEAD `c8dcc7874a0117dbac23e631c833001af6104a58`; live configured runtime metadata reports `fbacdf6a51436870c31ebc399026140d71c78952` and deployment `dpl_21i6gLkJL4hXaNpAQis6pYm2d5cq`.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: None; the governed business Preview exists in Production staging only and has no frontend URL.
+Production URL (if deployed): `https://chamah-portal.vercel.app`.
+Blockers: Rule 72 amendment Preview `1369b40f-2ba9-4cef-ac18-b81b909c99b0` / digest `1238f46a52a531051d16563d8b199e205b731c4c6bb0eabdb789062576e7e138` requires fresh exact Director approval before its Approval/Commit stages. Report 1 corrective Preview `803080d1-9992-43e0-bbc8-835c56c9e499` / digest `f6672a15bc0902a3c38e8e406d236d9f543cd1ff354de47ef17364b8b727c92b` requires fresh exact Director approval before its Approval/Commit stages. The local overlay also requires separately authorized commit/push if Git-backed release identity is required.
+Next recommended TRACK: After the Director explicitly approves the exact Rule 72 batch/digest, perform its governed Approval and Commit and verify version 2 read-back. Separately, after the Director explicitly approves the exact Report 1 corrective batch/digest, perform Approval and Commit and verify 245 records / 262,867 ILS / October funding month unchanged with 43 retro-enriched records.
+
+### TRACK: CHAMAH-PRODUCTION-CPU-INCIDENT — POSTGREST RETRY STORM
+
+TRACK: CHAMAH-PRODUCTION-CPU-INCIDENT
+Status: RESOLVED — Production database retry storm stopped and recovery verified
+Summary: Correlated synchronized Supabase, PostgreSQL, Vercel, MCP, and dashboard evidence; isolated the excessive database traffic to PostgREST 14.5 internal transaction retries; replaced retryable SQLSTATE `40001` with non-retryable business-validation SQLSTATE `P0001` in governed public/private RPC functions; validated in isolated Preview; deployed the same forward-only migration to Production; and verified stable counters, recovered CPU, preserved security attributes, and unchanged protected business counts.
+Root cause: Governed RPC validation paths raised custom SQLSTATE `40001`. PostgREST 14.5 treated that serialization-failure code as retryable and repeatedly re-executed the same request internally. This produced approximately 958 setup transactions/second and almost one rollback per execution from only sparse external MCP/Vercel requests. Concurrent `portal_mcp_commit_rule_instruction` and `portal_mcp_preview_rule_applicability` calls exposed the loop; authentication traffic, financial cron, batch pagination, and the 112 uncovered foreign keys were investigated but were not the incident source.
+Files changed: `supabase/migrations/20261128164719_fix_postgrest_40001_retry_storm.sql`; `tests/postgrest-retry-storm-regression.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Preview changed 12 functions / 19 validation raises and Production changed 15 functions / 23 validation raises from `40001` to `P0001` without changing function bodies, ownership, grants, SECURITY DEFINER, search paths, RLS, audit, authorization, approval, concurrency, idempotency, or business logic. Production protected counts were unchanged: profiles 6, daycares 7, children 439, employees 144, suppliers 0, bank_accounts 5, bank_transactions 247, payroll_records 264, calculation_rules 77, calculation_rule_change_batches 99, portal_action_approvals 338, audit_events 10466.
+Migrations: Preview and Production applied `20261128164918_fix_postgrest_40001_retry_storm` through the approved Supabase migration boundary. Local source file is `20261128164719_fix_postgrest_40001_retry_storm.sql`; the remote migration timestamp reflects application time.
+Edge Functions: None.
+Tests: Focused regression test passed; migration catalog assertion verified zero remaining `40001` business-validation functions in Preview and Production; representative function security/grants were preserved; Production health advisor returned no lints. The incident query counter remained exactly 198,792,899 from 16:49:42 through 16:54:22 UTC while aborted authenticator sessions remained zero. No statistics were reset.
+Production impact: Production Supabase project `vyyfuaqmbxvfqgbfqooc` only. The pathological rollback rate fell from approximately 958/second to zero during the primary 2m45s recovery window and only two unrelated rollbacks occurred through the 16:54:22 UTC follow-up. CPU recovered to 2.37% on the Production database dashboard. No indexes were added, compute was not upgraded, no business rows were written, and no Vercel or Edge Function deployment was required. Cumulative temporary-I/O counters were preserved; subsequent increments were attributable to investigation/dashboard queries rather than the stopped retry loop.
+Commit SHA: None for these uncommitted incident artifacts. Workspace base HEAD: `c8dcc7874a0117dbac23e631c833001af6104a58`.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (no frontend deployment; isolated Preview Supabase `iwsbjudahtjyigecymzd` was used).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (no frontend deployment; Production database migration only).
+Blockers: None for incident recovery. The repository already contains extensive unrelated uncommitted work; committing or pushing this incident's three files requires separate explicit authorization under change control.
+Next recommended TRACK: Observe the existing Supabase CPU alert and exact incident query/rollback counters for 24 hours; separately investigate the dashboard's 1.26 GB memory-commitment warning. Upgrade PostgREST when a supported Supabase platform release makes version 16 or later available, but retain the non-retryable business-error contract and regression test.
+
+### TRACK: CHAMAH-PRODUCTION-CPU-INCIDENT — CLOSURE
+
+TRACK: CHAMAH-PRODUCTION-CPU-INCIDENT
+Status: COMPLETE — durable guard, monitoring, tests, Production verification, and Git closure completed
+Summary: Added a DDL-time regression guard that rejects retryable SQLSTATE `40001` in public/private business functions, added a private on-demand database health counter view, saved a Production monitoring notebook, completed role-boundary tests with verified Production runtime identity values, and re-verified Production health and protected counts.
+Root cause: Closed in the preceding incident entry: PostgREST 14.5 internally retried deterministic business-validation errors raised as SQLSTATE `40001`.
+Files changed: `supabase/migrations/20261128164719_fix_postgrest_40001_retry_storm.sql`; `supabase/migrations/20261128170000_add_retry_storm_guard_and_health_counters.sql`; `tests/postgrest-retry-storm-regression.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added `private.portal_guard_retryable_business_sqlstates()` and event trigger `portal_guard_retryable_business_sqlstates`; added private view `private.portal_database_health_counters`. The view is denied to `public`, `anon`, and `authenticated`, and granted only to `service_role`. No business tables or rows changed.
+Migrations: Applied `add_retry_storm_guard_and_health_counters` to isolated Preview and Production after Preview validation. The Preview probe attempting to create a forbidden function failed with `P0001` and rolled back.
+Edge Functions: None.
+Tests: Role-boundary, calculation-rule routing, retry repair, permanent DDL guard, and monitoring contract tests passed 13/13 under verified Production runtime configuration. `git diff --check` passed. Production guard enabled; zero forbidden business functions; zero aborted authenticator sessions.
+Production impact: Existing native Supabase CPU alert remains the CPU signal. Saved notebook `96a65ad9-0f35-450c-b8d7-7148f5a24982` provides on-demand transaction, rollback, temporary-I/O, incident retry, and aborted-session counters without background polling. At 17:14:41 UTC, the incident counter remained 198,792,899, rollback counter remained 198,729,735, and protected counts exactly matched the pre-monitoring baseline.
+Commit SHA: Recorded in the completion response after the selective commit.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration only; no frontend deployment).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (database migration only; no frontend deployment).
+Blockers: None.
+Next recommended TRACK: Routine 24-hour observation through the saved Supabase notebook and native CPU alert; investigate memory commitment separately only if it remains elevated.
+### TRACK: INTERNAL — PRODUCTION MCP WORKFORCE IMPORT READINESS
+
+TRACK: INTERNAL
+Status: COMPLETE — Production MCP read workflow restored; existing batch remains approval-gated
+Summary: Restored live Director access to `get_profile`, `list_operational_batches`, and `get_operational_batch_status`; added canonical employee profile read-back for personal/employment history, assignments, pay terms, certificates, leave, monthly employment statuses, and independent per-daycare payroll hours/employer-cost allocations. Missing payroll is explicitly not termination evidence. Verified the existing 105-row batch remains READY and uncommitted.
+Root cause: The canonical Production alias served an older MCP adapter contract even though the database RPCs were already deployed. The employee profile RPC also lacked monthly status/allocation read-back.
+Files changed: `api/mcp.js`; `supabase/migrations/20261129105543_production_workforce_profile_monthly_readback.sql`; `tests/production-workforce-profile-monthly-readback.test.mjs`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`
+Database changes: Replaced only the read-only `portal_mcp_employee_profile(uuid)` function in isolated Preview and Production; no business rows changed.
+Migrations: `production_workforce_profile_monthly_readback` applied to Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: 23/23 focused Node tests passed; `node --check api/mcp.js` passed; `git diff --check` passed; live authenticated Production `get_profile`, batch listing/status, and employee profile calls passed.
+Production impact: Production MCP deployment `dpl_78yR7CqEC9AtmrhmHGTm6jeAasg9` READY and canonical alias verified. Batch `b8333113-06e4-4c81-89fe-9e45eacfc4c3` remains READY, 105 staged/eligible/lineage, 0 committed/unresolved, approval state NONE, next action REQUEST_APPROVAL.
+Commit SHA: Base `b0fb7c85362dd0676fef7c67034fd7216dbfb04c`; deployed as an uncommitted CLI overlay.
+Branch: `codex/oauth-canonical-host`
+Preview URL: `https://chamah-manager-portal-v2-preview.vercel.app` (alias restored and verified on Preview project after Production CLI deployment alias automation temporarily reassigned it)
+Production URL (if deployed): `https://chamah-portal.vercel.app`
+Blockers: Exact Director approval is still required before committing the 105 real employee phone updates. Source-control closure is pending because governance prohibited an automatic commit/push without explicit authorization.
+Next recommended TRACK: After explicit Director approval of batch `b8333113-06e4-4c81-89fe-9e45eacfc4c3` and digest `5f8c5e27ebae5f8ce1f55ff8fd1837b31f12c9dd541385daf516e081aafbe883`, request the governed approval, commit atomically, and verify persisted read-back; separately authorize source-control commit/push for this deployed overlay.
+
+### TRACK: INTERNAL — STAFF SHEET WORKFORCE INGESTION PREPARATION
+
+TRACK: INTERNAL
+Status: READY FOR EXACT DIRECTOR APPROVAL — schema deployed, reconciliation complete, governed batches persisted
+Summary: Reconciled all 134 rows in the existing `תעודות וצוות תשפז` Google Sheet to the same Production employee by both employee code and national ID; preserved all 144 employee cards; added canonical employee-role history independent of daycare assignments; made assignment roles optional; retained `UNIT-OFFICE` as the existing allocation target for the nine office employees; and prepared conflict-free governed batches for personal details, employee roles, and office-unit assignments. Maintenance remains a role marker only.
+Root cause: Canonical role history was previously coupled to `employee_assignments.role_id`, which prevented role-only employees and forced office roles through daycare assignment semantics.
+Files changed: `supabase/migrations/20261129115053_independent_employee_roles_and_unit_assignments.sql`; `supabase/migrations/20261129115553_employee_source_personal_details.sql`; `tests/independent-employee-roles.test.mjs`; `tests/employee-source-personal-details.test.mjs`; `PROJECT_LOG.md`
+Database changes: Added `employee_roles`; made `employee_assignments.role_id` nullable; added source-backed employee detail fields; added governed metadata/matching/apply support and employee-profile read-back. Applied to isolated Preview and Production. No canonical business batch was committed.
+Migrations: `independent_employee_roles_and_unit_assignments`; `employee_source_personal_details`
+Edge Functions: None.
+Tests: Focused schema/profile/governance tests passed; Preview and Production schema read-back passed; 134/134 dual-key matches, zero identity conflicts; all four governed batches persisted READY with zero approval/commit.
+Production impact: Schema/RPC-only deployment. Protected counts remain employees 144, employments 134, assignments 0, employee roles 0, payroll records 264, payroll allocations 0. Existing role batch `db9c0135-4a9a-4ef0-93e3-3b07917ea8ab` remains READY and is valid under the non-daycare role trigger.
+Commit SHA: Pending commit in this TRACK.
+Branch: `codex/oauth-canonical-host`
+Preview URL: `https://chamah-manager-portal-v2-preview.vercel.app` (database migrations only)
+Production URL (if deployed): `https://chamah-portal.vercel.app` (database migrations only)
+Blockers: Exact Director approvals are required before committing role masters, employee roles, personal details, or office assignments.
+Next recommended TRACK: Approve and commit in dependency order: role masters, employee roles, personal details, then office-unit assignments; verify each persisted read-back and protected counts after every commit.
+
+### TRACK: INTERNAL — CANONICAL PAYROLL EMPLOYEE LINKAGE
+
+TRACK: INTERNAL
+Status: READY FOR EXACT DIRECTOR APPROVAL — code deployed; governed direct-link batch staged
+Summary: Added direct `payroll_records.employee_id` linkage independent of employment dates, roles, and assignments; retained the legacy employment relationship for backward compatibility; added complete employee-profile payroll read-back grouped by payroll month; and staged one atomic 264-row governed batch containing 255 preserved existing identity links plus nine September source-code corrections.
+Root cause: Payroll identity was represented only through `employment_id`, so nine valid September facts without a verified employment relationship could not appear on their existing employee profiles.
+Files changed: `supabase/migrations/20261129122156_payroll_canonical_employee_linkage.sql`; `tests/payroll-canonical-employee-linkage.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added nullable FK `payroll_records.employee_id`, its employee/month index, a compatibility trigger for future legacy writes, narrowly governed correction support, and profile payroll grouping. No payroll correction batch was committed.
+Migrations: `payroll_canonical_employee_linkage_v1` applied to Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: 13/13 focused tests passed; isolated Preview accepted two records for one employee/month and retained zero synthetic rows after rollback; Production profile MCP returned payroll grouped by month; build passed; `git diff --check` passed.
+Production impact: Schema/RPC-only deployment. Governed batch `9556138b-8782-4174-b216-8066bb6a5638` is READY with 264 staged/eligible/lineage, zero unresolved/committed, approval state NONE, digest `0bb917e9224ec72681f2ffe1e4a09a9d17dbe7978b81c33bef3030f20a50e5fc`. Protected counts remain 144 employees, 264 payroll records, 130 September, 134 October, and zero payroll allocations; protected payroll digest remains `5052d775b1b305f441ad0b47d578d78c`.
+Commit SHA: Pending selective commit in this TRACK.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration only; no frontend deployment).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (database migration only; no frontend deployment).
+Blockers: Exact Director approval is required before committing batch `9556138b-8782-4174-b216-8066bb6a5638`; therefore final persisted 130/130 September and 134/134 October direct-link read-back remains pending.
+Next recommended TRACK: After exact approval of the batch ID and digest, commit atomically and verify 264 direct links, zero duplicate/unresolved records, unchanged protected counts/digest, and all payroll months through the employee profile MCP tool.
+
+### TRACK: INTERNAL — GOVERNED PAYROLL SOURCE ENRICHMENT
+
+TRACK: INTERNAL
+Status: SCHEMA/API COMPLETE — source enrichment data remains uncommitted pending exact source bundle and Director approval
+Summary: Added an additive, governed payroll enrichment model for the 264 existing employee/month payroll facts. The model preserves complete original report rows and lineage; normalizes component quantities/amounts, deductions, employer contributions, and reported departments; keeps paid payroll quantities, actual attendance, absences, retroactive components, and daycare allocations semantically separate; exposes enrichment through employee profiles by month; and provides a bounded component-query RPC for future budget/workforce calculations. No payroll enrichment business row was committed.
+Root cause: The existing 264 payroll facts retained canonical net/employer-cost totals and employee links but had empty source payloads, so detailed source report fields, component structure, departments, and lineage were unavailable for read-back or future calculation without risking semantic conflation.
+Files changed: `supabase/migrations/20261129133419_governed_payroll_source_enrichment.sql`; `tests/governed-payroll-source-enrichment.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added RLS-protected `payroll_record_enrichments`, security-invoker flattened view `payroll_enrichment_components`, validation/row-version trigger, generic governed entity metadata, `portal_mcp_query_payroll_enrichment`, and additive `employee_profile` enrichment read-back. The model has a unique FK to each existing payroll record and cannot update `payroll_records` or `payroll_allocations`.
+Migrations: `governed_payroll_source_enrichment` applied to isolated Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc` through the Supabase migration boundary.
+Edge Functions: None.
+Tests: Focused contract suite passed 6/6; `git diff --check` and `node --check api/mcp.js` passed. Live Preview read-back verified table, columns, constraints, RLS, security-invoker view, governed entity metadata, profile/query RPCs, zero payroll records, and zero enrichment records. Live Production read-back verified the same contracts and a successful generic-match smoke check. Health advisor returned no findings. Repository migration preflight remains blocked by the pre-existing duplicate historical version `20261124250000`.
+Production impact: Schema/RPC-only deployment. Protected payroll counts remain exactly 264 records, 130 September, 134 October, 264 direct employee links, 264 employer-cost totals, and 264 net totals. Employee 6071 remains one payroll record with employer cost 3486.79 and zero enrichment rows. Total enrichment rows remain zero. No canonical amount, employee link, attendance value, department/daycare assignment, or payroll allocation changed.
+Commit SHA: None; change-control rules prohibit automatic commit/push in this dirty worktree without separate authorization. Workspace HEAD at implementation start: `e7b84027af4d440d99c4bb066f1126895fc0d086`.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration only; isolated Preview contains no payroll business rows).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (Production database migration only; no frontend deployment required).
+Blockers: Exact enrichment Preview cannot be truthfully prepared until all four original source artifacts are grounded with their bytes/checksums: September hours (130), October hours (134), October net (134), and October employer cost (133). Only two local workbooks were available; a Drive search found `חמה 09.26 שכר.xlsx` but did not uniquely establish all four originals. Exact Director approval is required after the complete 264-row governed Preview/digest exists and before any Commit.
+Next recommended TRACK: Ground/download the four authoritative source reports, compute file SHA-256 and exact row lineage, generate one idempotent 264-row enrichment Preview with employee 6071 retaining the hours-report total and no fabricated employer-cost detail row, reconcile 130/134/134/133 source counts, then request exact Director approval. Commit only after that approval and verify 264 enrichment rows plus unchanged protected payroll counts/amounts/employee links.
+
+### TRACK: INTERNAL — PAYROLL ENRICHMENT MCP DISCOVERY AND MONTHLY SUMMARY
+
+TRACK: INTERNAL
+Status: COMPLETE — live Preview/Production MCP discovery and employee-profile read-back verified; no business-data Preview or Commit performed
+Summary: Exposed `payroll_record_enrichments` through the governed operational MCP catalog with its exact stable key, writable fields, source-row payload contract, idempotency/concurrency rules, and Preview/Reconciliation/Approval/Commit/Read-back workflow. Added a normalized employee/month payroll summary for gross, net, employer cost, worked-hours quantity, overtime, vacation, sickness, holidays, and total paid-hours quantity while retaining full historical components separately and explicitly denying any attendance inference.
+Root cause: The enrichment schema and generic governed workflow support were deployed, but the entity was not present in live MCP discovery and employee profiles lacked a normalized monthly payroll summary.
+Files changed: `supabase/migrations/20261129134353_expose_payroll_enrichment_catalog_and_monthly_summary.sql`; `tests/payroll-enrichment-mcp-catalog-summary.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Replaced only the operational catalog/profile RPC wrappers and strengthened the existing enrichment validation trigger. Catalog discovery now publishes stable key `payroll_record_id`; writable/required fields `payroll_record_id`, `source_reports`, `components`, `deductions`, `employer_contributions`, `reported_departments`, `source_lineage`, `source_digest`, and `source_report_count`; exact nested report/component/lineage contracts; and semantic separation rules. Employee profile now exposes `payroll_monthly_summary` plus its evidence contract while preserving `payroll_enrichment_by_month` for full source/history detail.
+Migrations: `expose_payroll_enrichment_catalog_and_monthly_summary` applied to isolated Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: Focused migration/governance tests passed 10/10; `git diff --check` passed. Repository migration preflight remains blocked only by the pre-existing duplicate historical version `20261124250000`. Authenticated live Preview and Production `operational_catalog` calls returned the enrichment entity exactly once with the exact contract. Authenticated live Production `employee_profile` for employee 6071 returned the normalized October summary and separate enrichment-history path. Production RPC ACL read-back verified anonymous execution denied and authenticated execution allowed. Production health advisor returned no findings.
+Production impact: Schema/RPC catalog and read-only profile behavior only. Protected counts remain 264 payroll records, 130 September, 134 October, and 264 direct employee links. `payroll_record_enrichments` remains zero and no enrichment operational batch exists. Employee 6071 read-back returned gross 3112.92, net 2979.92, employer cost 3486.79, worked-hours payroll quantity 73.92, overtime 0, vacation 0, sickness 0, holiday hours null due to missing committed component evidence, total paid-hours payroll quantity 73.92, `quantity_basis=CANONICAL_PAYROLL_COLUMNS`, and `actual_attendance_evidenced=false`.
+Commit SHA: None; change-control rules prohibit automatic commit/push in the dirty worktree without separate authorization. Workspace branch remained at its existing uncommitted state.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration only; live authenticated MCP discovery verified).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (database migration only; live authenticated MCP discovery/profile verified).
+Blockers: None for ChatGPT preparation. The four authoritative workbooks already available in the ChatGPT conversation should be consumed directly there; duplicate uploads are not required. Exact Director approval remains mandatory only after ChatGPT prepares the source-backed governed Preview and before Commit.
+Next recommended TRACK: ChatGPT reads the four conversation workbooks, prepares and reconciles the 264-row source-backed enrichment Preview under the published contract, and presents the exact batch ID/digest and 130/134/134/133 controls for Director approval. Do not Commit until that exact approval is supplied.
+
+### TRACK: INTERNAL — GOVERNED EMPLOYMENT CREATION FOR EXISTING EMPLOYEES
+
+TRACK: INTERNAL
+Status: COMPLETE — isolated Preview validated; Production contract deployed and live-verified; no employment business rows committed
+Summary: Enabled validated, idempotent employment creation for existing employees through the governed operational Preview, Reconciliation, Approval, Commit, and Read-back workflow. Published the exact writable/required/stable-key contract, preserved optimistic concurrency and audit/provenance controls, and documented that `2026-09-01` is an administrative effective date for the nine September-only employees rather than verified historical seniority. Existing independent employee-role and effective-dated assignment creation remain available after employment read-back.
+Root cause: `private.portal_mcp_entity_meta('employments')` exposed stable keys only and therefore did not route employment creates through the generic governed validator/commit path.
+Files changed: `supabase/migrations/20261129151333_govern_existing_employee_employment_creation.sql`; `tests/governed-employment-creation.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Replaced only governed metadata, Preview conflict classification, and operational catalog wrappers. Added no business rows. Applied the pre-existing request-origin audit and set-based Preview route repair migrations to isolated Preview because its authenticated staging endpoint was missing those dependencies and failed closed.
+Migrations: `govern_existing_employee_employment_creation` applied to isolated Preview as remote version `20261129151616` and Production as remote version `20261129151807`; isolated Preview dependency repairs `track136_request_origin_audit` and `preview_set_based_route_repair` also applied.
+Edge Functions: None.
+Tests: 10/10 focused tests passed; `git diff --check` passed. Isolated authenticated Preview accepted a valid existing-employee employment create with zero conflicts and idempotently replayed the same batch/digest; an invalid fixture produced six expected conflicts. Live Production MCP catalog returned exact fields, stable keys, validation rules, downstream role/assignment entities, and administrative-date semantics. Production stable matching returned the existing record and row version for an existing employment, while a candidate September-only employee produced zero validation conflicts and the expected stable token.
+Production impact: Schema/RPC-contract deployment only. Protected counts remain exactly 144 employees, 134 employments, 134 employee roles, 247 employee assignments, 264 payroll records, and 264 payroll enrichments. The nine missing employments are exactly the nine September-only employees; no Production Preview, Approval, Commit, or direct business insert was performed.
+Commit SHA: None; no source-control commit was authorized. Workspace HEAD remained `e7b84027af4d440d99c4bb066f1126895fc0d086`.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migrations and authenticated staging-only Preview).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (Production database contract; live authenticated MCP discovery verified; no frontend rebuild required).
+Blockers: None for actual governed ingestion. Exact source-backed Production Preview and Director approval remain required before creating the nine employments.
+Next recommended TRACK: Prepare the nine source-backed employment rows using existing employee IDs and the correct legal entity, set `employment_start_date=2026-09-01`, keep `recognized_prior_seniority_months=0` unless separate evidence exists, then present the exact Production Preview batch/digest for Director approval before Commit and subsequent role/assignment batches.
+
+### CHAMAH-MULTI-SOURCE-BUDGET-ACTUALS
+
+TRACK: CHAMAH-MULTI-SOURCE-BUDGET-ACTUALS
+Status: COMPLETE EXCEPT DIRECTOR APPROVAL/COMMIT OF THE EMPLOYEE-2171 ALLOCATION
+Summary: Added a configurable source registry and canonical resolver for Bank, Payroll, Director adjustments, governed business rules, and future sources. Added effective-dated percentage employee-to-budget-category allocations, explicit precedence for existing per-payroll-record allocations, stable source identities, separate actual-expense/payment totals, and Rule 42 v4 report-only analytical allocation rows excluded from organization totals. Reconciled active legacy accounting budget setting BCS-009 from 12 to Rule 43 v2's 20 ILS/child while retaining the legacy value in provenance. Prepared the employee-2171 100% Office/CAT-ACCOUNTING case as a no-write Director Preview from September 2026.
+Root cause: Actuals were hard-wired to Bank and role-derived Payroll categories; there was no generic source contract, no recurring employee/category allocation, and the active BCS-009 setting contradicted governed Rule 43 v2.
+Files changed: `api/mcp.js`; `chamah-manager-portal/new/actuals-calculations.js`; `supabase/migrations/20261130083624_multi_source_budget_actuals.sql`; `supabase/migrations/20261130084854_budget_actuals_read_permission_fix.sql`; `tests/multi-source-budget-actuals.test.mjs`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`.
+Database changes: Added four RLS-protected/no-direct-grant tables, two Director-readable RPCs, guarded percentage/date validation, five source types, and the BCS-009 12→20 reconciliation. No employee allocation or supplemental actual fact was committed; both tables remain at zero rows.
+Migrations: `multi_source_budget_actuals` and forward-only `budget_actuals_read_permission_fix` applied to isolated Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: 8/8 initial focused tests passed and 13/13 relevant tests passed except the pre-existing environment-dependent `mcp-role-boundary` invocation without runtime variables. `node --check api/mcp.js` and `git diff --check` passed. Repository `migration:preflight` remains blocked by the pre-existing duplicate historical version `20261124250000`; `contract:check` remains stale at expected MCP server 1.6.0 while source is 1.9.0. Live Director-role database execution verified the allocation Preview and actuals resolver. Supabase health advisor returned no findings; new tables remain intentionally RLS-deny-by-default with no direct policies/grants.
+Production impact: Canonical alias now serves READY deployment `dpl_6hbHNV3K9R2ZWsLSUUmMC37vUYCY`. September–October canonical resolved expense total is 30,206.80 ILS, exactly equal to the direct canonical Bank source total because no employee allocation was committed; Rule 42 analytical total is zero and excluded from the organization total. Protected counts remain auth users 6, daycares 7, children 439, employees 144, bank accounts 5, bank transactions 247, payroll records 264. Authenticated Production MCP accepted the Director profile and returned governed Rules 42 v4 and 43 v2. The current connector session cached its pre-deployment tool schema, so exact invocation of the two newly published MCP tool names requires connector refresh/reconnect.
+Commit SHA: None; deployed CLI overlay is based on `e7b84027af4d440d99c4bb066f1126895fc0d086`. Change control prohibits an automatic commit in this dirty worktree.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (`dpl_B3Q4aYUeCwFyzZJLa8ny1jqJZ3Jc`).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_6hbHNV3K9R2ZWsLSUUmMC37vUYCY`).
+Blockers: Director approval is still required before committing employee 2171's recurring allocation. Preview result: September 2026 employer cost/actual expense 7,605.47 ILS and October 2026 7,605.47 ILS; 0 canonical rows and 0 payments created. Exact new-tool live MCP invocation is blocked only by the current connector session's cached catalog and requires refresh/reconnect.
+Next recommended TRACK: After Director approves the exact employee-2171 Preview, commit the recurring allocation through the governed approval path, read it back, and verify September–October organization totals remain unchanged while CAT-ACCOUNTING/Office increases by the two approved payroll amounts.
+
+### TRACK: CHAMAH-MULTI-SOURCE-BUDGET-ACTUALS-CLOSURE
+
+TRACK: CHAMAH-MULTI-SOURCE-BUDGET-ACTUALS-CLOSURE
+Status: COMPLETE — governed employee allocation committed; Production totals and release identity verified
+Summary: Closed the multi-source actuals gap by including every payroll fact through explicit → recurring → preserved effective assignment precedence, exposing incomplete attribution instead of dropping it, classifying payroll-category bank settlements as payments rather than duplicate expenses, extending Rule 42 analytical projection across canonical expense sources, and adding a digest-bound employee-allocation Preview → Director Approval → Commit → Read-back MCP lifecycle. Committed employee 2171 to Office / CAT-ACCOUNTING at 100% from 2026-09 onward under the Director approval supplied in this TRACK.
+Root cause: The first resolver returned payroll only when explicit or recurring allocation rows existed, inner-joined bank categories, and had no governed employee-allocation commit path. This silently excluded all 264 September–October payroll facts and 11 uncategorized bank allocations, while the repository release gates and runtime commit metadata had drifted.
+Files changed: `api/mcp.js`; `chamah-manager-portal/new/actuals-calculations.js`; `scripts/check-mcp-contract.mjs`; `scripts/run-qa.mjs`; `supabase/migrations/20261124183556_20261124250000_generic_relationship_commit_jsonb_projection.sql`; `supabase/migrations/20261130083624_multi_source_budget_actuals.sql`; `supabase/migrations/20261130084854_budget_actuals_read_permission_fix.sql`; `supabase/migrations/20261130143000_multi_source_budget_actuals_closure.sql`; `supabase/migrations/20261130144500_budget_actuals_disjoint_reconciliation.sql`; `tests/multi-source-budget-actuals.test.mjs`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`.
+Database changes: Added RLS-protected employee allocation batches and governed Preview/Approval/Commit/Read-back RPCs; replaced actuals resolution and added disjoint reconciliation summary. One intended Production business row was inserted: employee budget allocation `cd0289cd-2622-47ab-9934-814052ed0152`. One approval and one audit event were added. No other business entity changed.
+Migrations: `multi_source_budget_actuals`, `budget_actuals_read_permission_fix`, `multi_source_budget_actuals_closure`, and `budget_actuals_disjoint_reconciliation` are applied to Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc`. Local historical migration `generic_relationship_commit_jsonb_projection` was aligned to deployed ledger version `20261124183556`; migration preflight passes 191 ordered migrations.
+Edge Functions: None.
+Tests: Focused multi-source suite 7/7 passed; cross-domain bank/payroll/runtime suite 23/23 passed; Production build, MCP contract check, migration preflight, SQL lifecycle rollback test, exact Production reconciliation, and runtime-health checks passed. The repository-wide Node/Playwright QA attempt exposed seven pre-existing unrelated Node contract failures and began timing out in unrelated accounting-navigation browser tests; it was stopped after five failures rather than spending approximately 988 serial browser cases on known stale fixtures. No closure-focused test failed.
+Production impact: September–October organization actual expense is `1,946,881.38` ILS: Payroll `1,842,170.02` across 264 facts and Bank `104,711.36` across 639 allocations. Fully classified actual expense is `1,855,332.23`; visible unclassified actual expense is `91,549.15` across 20 rows, including the reported 11 no-category bank rows / `74,504.56` ILS plus nine categorized rows missing an allocation unit / `17,044.59` ILS. Payment total is zero for this period because no bank row uses a payroll settlement category. Employee 2171 resolves exactly two recurring override rows, September and October, `7,605.47` ILS each, to Office/CAT-ACCOUNTING. Organization total and source totals are unchanged by that attribution override. Protected counts after commit: auth users 6, daycares 7, children 439, employees 144, bank accounts 5, bank transactions 247, payroll records 264, calculation rules 90; approvals 384 and audit events 13,247 reflect the intended +1/+1 workflow evidence only.
+Commit SHA: `ea4f07ba1f1403bd2fb40fe6b4b861c254c98ee8` (implementation; pushed to `origin/codex/oauth-canonical-host`). Completion documentation commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (`dpl_A7ikigYHaSxcJ7nZcGyd8Q1MAKec`, READY, runtime build commit verified).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_8EcyVemkTY4XHKnkPJxnHm9W5zXc`, READY, runtime build commit verified).
+Blockers: The current connected Production MCP session still exposes its pre-refresh cached tool schema, so the five new tool names cannot be invoked by name in this same session. Deployment artifact SHA, authenticated Director MCP profile, runtime identity, and all underlying authenticated RPCs are verified; connector refresh/reconnect is required for live invocation of the new names. Repository-wide QA also retains unrelated stale-fixture failures described above.
+Next recommended TRACK: Classify the 20 surfaced unclassified rows through separate governed evidence-backed corrections; do not alter the now-reconciled organization total.
+
+### TRACK: CHAMAH-GENERIC-EXPENSE-ATTRIBUTION
+
+TRACK: CHAMAH-GENERIC-EXPENSE-ATTRIBUTION
+Status: COMPLETE — generic attribution deployed; governed department policies committed and Production evidence verified
+Summary: Added canonical employee-identity payroll resolution across all effective employments and monthly assignments when `employment_id` is absent; added configurable, effective-dated department/source policies for intentionally non-budgeted expenses; and made resolved, intentionally non-budgeted, ambiguous, and unresolved amounts mutually exclusive and visible. The implementation is generic across months, employees, departments, and registered expense sources, with explicit/recurring employee allocations retaining precedence over assignment defaults.
+Root cause: Payroll default attribution joined assignments only through `payroll_records.employment_id`, so valid employee-linked payroll facts without that optional foreign key remained unclassified. Bank expenses with a Director-confirmed department and intentionally absent budget category had no governed representation distinct from unresolved data.
+Files changed: `api/mcp.js`; `chamah-manager-portal/new/actuals-calculations.js`; `scripts/check-mcp-contract.mjs`; `supabase/migrations/20261130150000_generic_expense_attribution.sql`; `tests/generic-expense-attribution.test.mjs`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`.
+Database changes: Added RLS-protected `department_expense_attribution_policies` and `department_expense_policy_batches`, overlap protection, and digest-bound Preview/Approval/Commit/Read-back RPCs. Governed batch `7bc42f4a-697e-468b-bee5-832c5c30f1f4`, digest `05c7c145f932d1e8d4ad1077967d0a99a86f0e43783d0fa419c26818ed75e867`, and approval `1fe89337-2779-4cc1-b931-f175d8a711fc` committed policies `afe48f95-bc7f-4534-9fff-077d47d029b2` and `c6742393-d975-4ce7-9f57-94c96374123f`. Authorization events `98b25aaf-e8dc-476e-afe3-7edabce12902` and `ee151a1b-a908-4620-a07d-f5d18defb6dd` record approval creation and success; audit events `bc1599bd-9825-464b-a222-63cf1c4b0137` and `683183b1-b75a-4fcd-9b4c-31e7de75f223` record the two policy creates. Added two active, unbounded BANK policies for the already approved Renovations and Development department decisions. No bank, payroll, employee, assignment, allocation, or canonical amount row changed.
+Migrations: `20261130150000_generic_expense_attribution.sql` applied to isolated Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc`; migration preflight passes 192 ordered migrations.
+Edge Functions: None.
+Tests: 29/29 focused cross-domain tests passed; MCP contract gate, migration preflight, JavaScript syntax checks, `git diff --check`, production-mode build, isolated Preview rollback lifecycle, Production runtime-health, exact deployed-source SHA-1 parity, authenticated Production Director profile, policy read-back, audit read-back, and Supabase health advisor passed. Repository-wide QA was not rerun because the immediately preceding closure TRACK already identified unrelated stale fixtures and serial browser timeouts; no test in this change's affected domains failed.
+Production impact: September–October organization actual expense remains exactly `1,946,881.38` ILS across 903 canonical rows: Payroll `1,842,170.02` and Bank `104,711.36`. The 20 regression rows remain exactly `91,549.15` ILS: nine payroll rows / `17,044.59` now resolve through canonical employee monthly assignments, and 11 bank rows / `74,504.56` are intentionally non-budgeted. Current-period classification is 892 resolved rows / `1,872,376.82`, 11 intentionally non-budgeted rows / `74,504.56`, zero ambiguous, and zero unresolved; classification buckets reconcile to the unchanged organization total. Across all available bank history, the two policies classify 14 rows / `122,047.16` as intentionally non-budgeted. Protected source digests remain payroll `6c5a1e46df37fdbd615b20ef2ae56765351cf0af971ceb8145e33aabe3db94fe`, bank allocations `99b657c6f4b2045417965fb81288b87f90564f9b68542dbf017c6bf312b0aa75`, and employee allocation `bb6e20cdc887ee9ac9b691e52e32f841add87a251432f720dd9759e4ee0a0c29`. Audit events are 13,249 after the intended two policy-create events.
+Commit SHA: `06750b239d673670f035ad32ad3cdd9dc596c95c` (implementation, pushed to `origin/codex/oauth-canonical-host`); completion documentation commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (`dpl_4CYtYbJb7QxqF1UCkhFjmaureHAC`, READY, runtime build commit verified).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_D49qNeQLZHtdTHk3xcrVioAjPmc5`, READY, runtime build commit verified).
+Blockers: The connected Production MCP session authenticated the Director profile but retains its pre-refresh tool-name cache. The deployed MCP 1.10.0 artifact, exact source hash, four new tool definitions/routes, governed RPC lifecycle, committed batch, and Production read-back are verified; invoking the four new names through this already-open connector requires connector refresh/reconnect.
+Next recommended TRACK: None. Refresh the Production connector catalog only if direct invocation of the four newly deployed department-policy tool names is desired in the current client session.
+
+### TRACK: CHAMAH-GENERIC-MONTHLY-EXPENSE-RECOGNITION
+
+TRACK: CHAMAH-GENERIC-MONTHLY-EXPENSE-RECOGNITION
+Status: COMPLETE — governed recognition schedules and shared-instructor analytical allocation deployed and Production-verified
+Summary: Added a generic effective-role/monthly-occupancy payroll allocation and a separate monthly expense-recognition report. Governed Rule 75 allocates ROLE-INSTRUCTOR employer cost across configured eligible daycares only, excludes Ashkelon, uses largest-remainder cents, fails closed on missing/ambiguous role or occupancy evidence, and never changes the canonical payroll fact or organization total. Rules 33 and 50 now use deterministic 12-month proration, Rule 47 recognizes in May, and Rule 32 remains an annual insurance budget whose expense is recognized only in an actual or explicitly approved charge month; bank payment timing remains a separate measure. Existing Rules 34–37 and Rule 42 were not changed.
+Root cause: Payroll facts had no generic role-and-occupancy analytical allocation, and annual budget rules did not carry governed monthly recognition semantics distinct from bank payment timing. Initial live read-back also exposed two generic legacy-data defects: duplicate `role_code` projection in the allocation CTE and null daycare opening dates being treated as exclusion; both were repaired forward-only before completion.
+Files changed: `api/mcp.js`; `chamah-manager-portal/new/actuals-calculations.js`; `scripts/check-mcp-contract.mjs`; `tests/generic-monthly-expense-recognition.test.mjs`; `supabase/migrations/20261130151136_generic_monthly_expense_recognition.sql`; `supabase/migrations/20261130170937_shared_payroll_source_total_reconciliation_fix.sql`; `supabase/migrations/20261130175014_historical_expense_recognition_effective_dates.sql`; `supabase/migrations/20261130175306_expense_recognition_missing_quantity_fail_closed.sql`; `supabase/migrations/20261130180259_shared_payroll_role_column_ambiguity_fix.sql`; `supabase/migrations/20261130180349_expense_report_null_daycare_open_date_fix.sql`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`.
+Database changes: Registered implemented handler `PAYROLL_OCCUPANCY_ANALYTICAL_V1`; versioned and approved Rules 32, 33, 47, and 50 as v2; created approved Rule 75 v1; added authenticated reporting RPC `portal_mcp_monthly_expense_report`; extended the existing budget-actuals resolver with analytical-only shared-role allocations; repaired the governed rule-version commit path; and applied effective-date, missing-quantity, source-total, duplicate-column, and null-opening-date fixes. Governed batch/digest/approval evidence is: Rule 32 `3737c377-51b0-44a4-80bb-7f41943426fb` / `76740431ed4f90b1e16a1fac8e55bed5130b741b8ebde82ea5f57f85463e702d` / `16f103db-abb4-4c0b-a580-0f9c8ec68f54`; Rule 33 `d3d5bf59-8f0f-4e7e-8c98-acf1c6e55f19` / `a8bec1069048a86bc085c273d516d2dda933edb0888e3d308e1eb92726878f50` / `323f0506-0bab-4d70-bfc7-a1f8be3d77f7`; Rule 47 `5a23fd0e-6fc2-400d-a5da-6f70f049dcda` / `3e3f5b662a6e77dde053f05b4b81dc2d7936ec3d82ab225fec8ee1965324ff1a` / `3ed4be3e-00ab-43ab-b454-a24299c0bf45`; Rule 50 `23f92a31-36b0-40e0-a0e0-ed6d1dc250c9` / `604acb07b39f150ae983df718aaced52174d2fcfc7f9eb50e8a8f0be75e4b78f` / `fd14de6c-7584-4db4-9ced-996f4164f208`; Rule 75 `587b0419-b135-4943-83eb-59b5df31948b` / `78a8c8096a1be2272031ee22661a590876630de48e76089f5f67f2b3f8b40d98` / `8258746b-3ece-49c9-9c87-7e1dacc79101`. Successful `RULES.WRITE` authorization events are `f70657c8-1d70-426c-95af-ac4549d40ab8`, `b2fc059a-a145-4317-8ed8-10074f054006`, `ce7e88d3-416a-4988-8829-30dec4ae4709`, `4996310e-aaac-497b-a507-669634e2a8f1`, and `69f12c9a-17e9-4a33-ac5c-3368d9fa383c`. No payroll, bank allocation, employee allocation, enrollment, classroom, child, employee, or other business fact was inserted, updated, or deleted.
+Migrations: All six forward migrations listed above are applied and named in both isolated Preview `iwsbjudahtjyigecymzd` and Production `vyyfuaqmbxvfqgbfqooc` migration read-back.
+Edge Functions: None.
+Tests: Focused and cross-domain suites passed 36/36 after the final fixes. `node --check` passed for `api/mcp.js` and `actuals-calculations.js`; MCP contract gate passed as backward compatible; `git diff --check` passed; production-mode build passed. Both Supabase health advisors returned zero findings. Existing security/performance advisory backlogs remain outside this TRACK (Production: five security groups / 226 findings and three performance groups / 234 findings). Preview and Production runtime-health, canonical alias, environment identity, exact commit, and READY deployments were verified. Authenticated Production MCP returned the Director profile; deployed `api/mcp.js` SHA-1 is `52e8a4e7f05d0d902e318ca7dbf7149363523cf7` and contains MCP 1.11.0 plus the new report tool. The open connector retains its pre-refresh name catalog, so the new tool name itself requires a connector refresh; its authenticated Production RPC was executed directly and read back successfully.
+Production impact: September–October canonical organization actual expense remains exactly `1,946,881.38` ILS across 903 canonical rows: Payroll `1,842,170.02` across 264 facts and Bank `104,711.36` across 639 allocations; canonical payment remains `0`. Shared-instructor reporting adds 10 analytical rows across two payroll facts and reconciles exactly to `6,410.75` ILS without entering the organization total: September `5,269.98` and October `1,140.77`. September occupancy is Machane 96, Central 77, Branch 71, Nayot 57, Ganon 21 / total 322; allocations are `1,571.17`, `1,260.21`, `1,162.01`, `932.89`, and `343.70` ILS respectively. October total occupancy is 324 and allocations reconcile to `1,140.77`; Machane is `338.01`. Organization-wide scheduled managerial recognition for September–October is `7,083.38` ILS and the October annual-budget snapshot for Rules 33/47/50 is `85,000.00` ILS. Machane managerial recognition is `833.34` per month (`333.34` recruitment + `500.00` development), `0` consultants outside May, `1,666.68` total, and a `20,000.00` annual snapshot. Rule 32 exposes 14 blocked/pending quantity rows (two for Machane) because Production has zero canonical child-enrollment rows; no insurance month or amount was guessed, and bank payment is not used as the recognition month. Protected business counts remain auth users 6, daycares 7, children 439, employees 144, bank accounts 5, bank transactions 247, payroll records 264, bank allocations 689, and employee allocations 1. Protected source digests remain payroll `6c5a1e46df37fdbd615b20ef2ae56765351cf0af971ceb8145e33aabe3db94fe`, bank allocations `99b657c6f4b2045417965fb81288b87f90564f9b68542dbf017c6bf312b0aa75`, and employee allocation `bb6e20cdc887ee9ac9b691e52e32f841add87a251432f720dd9759e4ee0a0c29`; this TRACK made no writes to those tables. Calculation rules total 97: five intended versions from this TRACK plus concurrent unrelated Rule 19 v2/v3, which were preserved and not modified.
+Commit SHA: `0e3a8182927185e8cc72c8ae11cd10e822bb94bb` (final implementation/read-back fixes; pushed to `origin/codex/oauth-canonical-host`). Completion documentation commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (`dpl_9UYdY7L3GHrwY7JhuUyhPrCKieQv`, READY, runtime build commit verified).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_9wchXJft7en3PGBHsF2YsNYmrDgc`, READY, runtime build commit verified).
+Blockers: None. Rule 32 annual quantity is truthfully blocked until canonical child-enrollment evidence exists; this is an exposed data dependency, not a release blocker. The current connector session's cached tool-name catalog requires refresh before invoking `get_monthly_expense_report` by name, while the deployed artifact and authenticated Production RPC are verified.
+Next recommended TRACK: Populate canonical child-enrollment history through the existing governed source/Preview/approval/commit workflow, then approve the actual insurance charge month when evidence is available; do not infer it from bank payment timing.
+
+### TRACK: CHAMAH-GOVERNED-BANK-IMPORT-CLOSURE
+
+TRACK: INTERNAL
+Status: PARTIAL — MCP 1.12.0 and database workflow deployed and live-verified; real November import blocked on unavailable source files
+Summary: Made operational Preview execute the exact Commit apply path inside a rolled-back transaction, exposed the live `operational_import_runs.status` constraint values, added governed idempotent bank-file source registration returning `import_batch_id`, retained source-row lineage, and added stable bank-transaction source-fingerprint resolution for bank allocations. Isolated Preview regression ran before the same forward migrations were applied to Production.
+Root cause: Preview previously validated only staging shape while Commit alone exercised table constraints. The catalog omitted the operational-run status check, and no governed action could create the required `import_batches` parent for bank transactions.
+Files changed: `api/mcp.js`; `supabase/migrations/20261202180422_governed_bank_import_end_to_end.sql`; `supabase/migrations/20261202180849_governed_bank_import_preview_meta_repair.sql`; `supabase/migrations/20261202181002_preview_canonical_source_row_lineage_parity.sql`; `supabase/migrations/20261202181059_preview_bank_source_resolution_status_parity.sql`; `tests/governed-bank-import-e2e.test.mjs`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`.
+Database changes: Added exact Commit constraint dry-run validation, deterministic bank file/source-row identifiers, governed source registration, catalog metadata, and bank-allocation source identity resolution. No November business rows were written. Production canary Preview batch `27821a98-c5ec-4dea-8573-14661d451963` / digest `52b34235838a5bc09e864c43d97dc9214596ff1738b48b6d39f512bb81077cee` was synthetic and unapproved; read-back proved zero lasting test `import_batches`, source batches, or source rows.
+Migrations: All four listed migrations were applied to isolated Preview `iwsbjudahtjyigecymzd` first and then Production `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: Focused Node regression passed 17/17; `node --check api/mcp.js`, production build, and `git diff --check` passed. Isolated Preview rejected `PREPARED`, `PENDING`, `READY`, `COMMITTED`, and `FAILED` under the exact database check; `VERIFIED` and `SUPERSEDED` passed. Authenticated Production rejected `PENDING` with SQLSTATE 23514 and returned READY for the rolled-back bank-source canary with `commit_constraints_validated=true`. Production catalog read-back exposes `[VERIFIED,SUPERSEDED]`, bank source registration, required transaction `import_batch_id`, and allocation source-fingerprint identity. Production runtime-health reports the exact release commit and deployment; deployed `api/mcp.js` source inspection reports MCP 1.12.0.
+Production impact: Production schema/RPC behavior changed additively and MCP 1.12.0 is serving from the canonical alias. November 2026 remains at 0 bank transactions, 0 governed source rows, and 0 source batches because the source files were not accessible; no partial business import occurred.
+Commit SHA: `45b794856c6798aefee97a1b9dc89a289f3f9c11` (implementation; pushed to `origin/codex/oauth-canonical-host`). Completion documentation commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database regression only; Vercel artifact unchanged).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_FvFyLSMjRvCSnKACALwDgJ1YccYo`, READY, runtime build commit verified).
+Blockers: The five November 2026 bank source files / authoritative 237-row payload are not present in the repository, connected Drive, connected Gmail, Production source registry, or accessible chat attachments returned by the banks conversations. Only the 20-row review workbook is accessible, which is insufficient to reconstruct immutable source rows. The current connector may require refresh before the new convenience tool name appears, but the deployed generic governed Preview and live Production catalog already exercise the source-registration entity.
+Next recommended TRACK: Make the five original bank files accessible to this task, refresh the Production connector if needed, then register the files and run the exact Preview → Approval → Commit → Read-back sequence for all 237 rows and allocations.
+
+### TRACK: CHAMAH-GOVERNED-BANK-IMPORT-UNICODE-RECOVERY
+
+TRACK: INTERNAL
+Status: BLOCKED — isolated Preview repair passed; Production repair migration requires explicit Director approval
+Summary: Parsed the five Director-provided November 2026 Bank Leumi files and verified exactly 237 unique source rows. Registered the five files through Production Preview → Approval → Commit → Read-back, then stopped transaction Commit when exact constraint validation exposed a `bank_transactions_sheet_transaction_id_key` collision. Isolation showed that the Windows command-output transport had replaced Hebrew characters before the MCP call, corrupting Hebrew provenance and collapsing distinct unit names. Added a narrowly scoped idempotent provenance-refresh migration and validated it in isolated Preview; Production transaction and allocation Commit remain stopped.
+Root cause: JSON containing raw Hebrew was transported through a Windows console path that emitted replacement characters. The source registration function correctly preserved the received values but its idempotent conflict path intentionally refused to refresh a row whose payload differed, so a corrected governed re-registration could not repair the corrupted provenance without a forward migration.
+Files changed: `supabase/migrations/20261203033049_bank_source_provenance_repair.sql`; `tests/bank-source-provenance-repair.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Production governed source batch `1ba329f2-b6a1-40cb-9c75-5229ef53b532`, digest `e0e8e18bbf386594b31697abb499a4831bb6619cf4768b7e2939b76a70aecc23`, and approval `2d47b86c-67c5-4de4-9565-81aabe013d1b` created five deterministic `import_batches` and 237 canonical source rows. The SHA-256 values, row counts, original row ordinals, and row fingerprints are correct, but Hebrew file/sheet/payload strings in that first registration are not authoritative and must be repaired before transaction Commit. No November bank transaction or allocation was committed. The repair migration was applied only to isolated Preview `iwsbjudahtjyigecymzd`.
+Migrations: `20261203033049_bank_source_provenance_repair.sql` applied to isolated Preview only as `bank_source_provenance_repair`; not applied to Production.
+Edge Functions: None.
+Tests: 9/9 focused Node tests passed. Isolated Preview synthetic Hebrew source registration returned READY with `commit_constraints_validated=true`; read-back SQL verified the deployed function refreshes `original_payload` and `source_record_id`, and the rolled-back dry-run left zero synthetic import batches and zero synthetic source rows. Supabase health advisor returned no findings; existing unrelated security/performance advisory backlogs were unchanged.
+Production impact: Five Production source batches exist with deterministic IDs `45b91e9a-c580-51e6-a526-f6ee0d7c866f`, `b709e9a9-0ded-5396-adeb-4dad370c3259`, `d9d8dd34-05d5-5ffb-a9f5-c384f5737632`, `fc5923e7-a17c-5b7f-aabd-e8703532e139`, and `9b4e13e8-0c16-587f-a4a7-77cbdaa77694`. Their 226/3/4/2/2 counts reconcile to 237. Production transaction Preview failed closed before a batch was created; zero November transactions and zero allocations were committed. Diagnostic Preview batches are non-committal and contain no canonical writes.
+Commit SHA: Pending.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (database migration and isolated rollback Preview only; Vercel artifact unchanged).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (MCP 1.12.0 artifact unchanged; repair migration not deployed).
+Blockers: Director approval is required to deploy `20261203033049_bank_source_provenance_repair.sql` to Production, re-register the exact same five SHA-identified files through a fresh governed Preview → Approval → Commit → Read-back using ASCII-escaped JSON transport, and verify all 237 provenance rows before transaction Preview resumes. The authoritative structured department/category/budget-month allocation payload is also not present in the five raw bank files or accessible chat evidence and must not be guessed.
+Next recommended TRACK: After explicit Production migration approval, apply the repair, re-register and read back the five sources with intact Hebrew, then resume the 237-transaction governed lifecycle. Continue to allocations only when the exact approved allocation mapping is available.
+
+### TRACK: CHAMAH-PRODUCTION-BANK-ALLOCATION-MOVEMENT-PERSISTENCE
+
+TRACK: INTERNAL
+Status: COMPLETE — governed contract fixed, 113 Production allocations repaired, canonical actuals verified
+Summary: Fixed the governed bank-allocation update contract so `movement_type` and `document_url` persist with optimistic concurrency and read-back validation. Deployed the forward migration to isolated Preview and Production, then repaired exactly 113 categorized expense allocations through authenticated Production Preview → Director Approval → atomic Commit → Read-back. Audited September–November 2026 across all allocation units, daycares, and category classifications.
+Root cause: `private.portal_mcp_apply_operational_row_before_independent_employee_roles_v1` accepted `movement_type` and `document_url` for bank-allocation updates but omitted both columns from its `UPDATE`. Preview and Commit could therefore report a successful update while leaving `movement_type` null, which excluded otherwise categorized expense allocations from canonical budget actuals.
+Files changed: `supabase/migrations/20261203134142_governed_bank_allocation_movement_type_persistence.sql`; `tests/governed-bank-allocation-movement-type-persistence.test.mjs`; `docs/architecture/CHAMAH_RUNTIME_REGISTRY.md`; `PROJECT_LOG.md`.
+Database changes: Replaced the governed operational apply wrapper with a narrow bank-allocation update path that persists every accepted field, enforces `expected_row_version`, and validates returned `movement_type`/`document_url`. Production governed batch `195e9d3d-c2df-4bb2-88e2-5ed1d455064e`, preview digest `ab84126dcf03f59c29048261f069e60a5b757d7b86700acc1821ad89d63c12db`, approval `8f75239c-9459-410e-937b-598cc2e8b82c` committed 113/113 `movement_type=EXPENSE` corrections atomically. Read-back found zero differences in amounts, budget months, allocation units, daycare IDs, budget categories, or transaction identities; zero affected rows remained null.
+Migrations: `governed_bank_allocation_movement_type_persistence` applied first to isolated Preview `iwsbjudahtjyigecymzd`, then Production `vyyfuaqmbxvfqgbfqooc`.
+Edge Functions: None.
+Tests: Focused Node contract/domain suites passed 15/15; migration preflight passed 204 ordered migrations; `git diff --check` passed. Isolated Preview transactional canary persisted `movement_type` and `document_url` through the exact governed apply function and rolled back all synthetic parent/child rows (zero remained). Production Preview returned READY for all 113 rows with `commit_constraints_validated=true`; Commit returned `atomic=true`, `verified=true`. Post-Commit read-back: zero missing required dimensions in budgeted allocations, zero category/movement mismatches, zero duplicate allocation IDs, zero ambiguous/unresolved canonical expense rows, and zero preservation failures. Canonical `portal_mcp_budget_actuals(2026-09-01,2026-11-01)` reconciled organization total `2,445,938.68` ILS = Bank `603,768.66` + Payroll `1,842,170.02`; resolved expense `2,371,434.12` plus intentionally non-budgeted `74,504.56`; analytical shared-role rows remained excluded and reconciled at `6,410.75`. Machane September food actual is exactly `14,408.96` ILS across six canonical bank allocations. Preview and Production Supabase health advisors returned zero findings. The existing `track040-budget-actuals.spec.mjs` could not run because the checkout has a pre-existing duplicate Playwright-loader error; no focused contract test failed.
+Production impact: Production schema contract changed and 113 existing categorized allocations now persist as expenses. The repair changed only `movement_type`; non-budgeted categories, intentionally non-budgeted department policies, two internal-transfer transactions with zero allocations, information-only/prior-month notes, amounts, periods, organizational targets, and categories were preserved. Canonical expense totals do not include analytical copies or bank settlement payments, and classification buckets reconcile exactly. The Vercel artifact was not changed because the defect and repair are entirely in the deployed database contract; canonical Production remains `https://chamah-portal.vercel.app`, deployment `dpl_FU3tX267H4sNpZZxqq8qNn6y3H2w`, SHA `5bfaa8869617c0236a3765b69fc75fbdb3f52f14`.
+Commit SHA: `e7a796f0643fd902db948e7c35b0a06b406a70c7` (implementation, migration, regression test, runtime registry, and initial completion record; pushed to `origin/codex/oauth-canonical-host`). Completion documentation commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (isolated database migration and rolled-back canary; Vercel artifact unchanged).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (Production database migration and governed data repair deployed; Vercel artifact unchanged).
+Blockers: None for the authorized repair. Eight September Central-account income receipts totaling `51,519.64` ILS remain unallocated and require a Director decision for allocation unit/daycare and income category; they were not guessed or written. Two internal transfers totaling `236,000.00` ILS remain deliberately unallocated and excluded. Seven unclassified debits are already governed as intentionally non-budgeted and require no Director decision.
+Next recommended TRACK: Resolve the eight listed September income receipts through the same governed Preview → Approval → Commit → Read-back workflow after the Director supplies the target allocation unit/daycare and income category for each.
+
+### TRACK: CHAMAH-GOVERNED-BANK-CONTEXT-INFORMATION-ONLY-RESOLUTION
+
+TRACK: INTERNAL
+Status: COMPLETE — Production bank context updates governed and eight September receipts resolved information-only
+Summary: Exposed `bank_transaction_contexts` as an update-only Production MCP entity under the canonical Preview → Director Approval → atomic Commit → Read-back workflow. Added governed updates for classification status, allocation unit/daycare, budget category, budget month, movement type, allocation amount, `source_classification`, and `affects_budget`. Resolved six parent receipts, the Harel pension refund, and the 36,000.00 ILS Keren Asor organization-level donation as information-only.
+Root cause: The canonical operational catalog had no writable metadata for `bank_transaction_contexts`, so receipt classifications could not be resolved through the governed MCP contract. The context model also lacked explicit daycare and budget-impact fields, making an auditable information-only resolution impossible.
+Files changed: `supabase/migrations/20261203141805_governed_bank_transaction_context_resolution.sql`; `tests/bank-transaction-context-governance.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Added nullable `daycare_id` and non-null `affects_budget` to `bank_transaction_contexts`; added an update-only catalog contract; added optimistic-concurrency persistence with `row_version` increment, immutable source identity, merged provenance, Director identity, and existing canonical commit audit. Information-only resolutions reject retained budget dimensions and reject any transaction that already has a `bank_allocations` row. Governed Production batch `a4cefe61-7cd6-4e3b-a48e-c32a36e21f53`, preview digest `d1183faedbe774382434a60b3317fec48a67ec526d64bacd39490747f00d2b13`, and approval `7f4d7090-9509-44c6-99ed-ac6bca25c8bc` committed all eight updates atomically. Authorization events `60cee382-8d29-4f86-8888-b769edc4ee65` and `0984d237-d585-44a1-a6fa-3240057cde6b` record approval creation and success; eight `MCP_UPDATE` audit events preserve before/after records and the batch identity.
+Migrations: `governed_bank_transaction_context_resolution` applied to Production `vyyfuaqmbxvfqgbfqooc`. Isolated Preview `iwsbjudahtjyigecymzd` failed closed because it does not contain the Production bank-context table; the exact DDL was therefore validated in a rolled-back Production-schema transaction before the forward Production migration. No Preview business data was used.
+Edge Functions: None.
+Tests: Focused Node regression passed 2/2; migration preflight passed 205 ordered migrations. Exact DDL rollback validation passed before deployment. Production `operational_catalog` read-back exposes `supports_create=false`, `supports_update=true`, Director approval, all nine writable fields, and the information-only no-allocation contract. MCP Preview returned READY for 8/8 with zero conflicts and `commit_constraints_validated=true`; Commit returned `atomic=true`, `verified=true`; batch read-back contains eight record-audit entries and consumed approval evidence. Supabase health advisor returned zero findings; the pre-existing security-advisor backlog remains outside this TRACK.
+Production impact: All eight contexts are `RESOLVED`, `affects_budget=false`, and `row_version=2`. Original amounts total exactly `51,519.64` ILS, all eight retain September budget month, credit movement type, source IDs, workbook row provenance, and original classification payload. Keren Asor is recorded as an organization-level donation; Harel is recorded as a pension refund; the other six are parent receipts. The eight transactions have zero `bank_allocations` and zero duplicate allocation groups, so canonical budget actuals remain unchanged: September–November organization `2,445,938.68` ILS = Bank `603,768.66` + Payroll `1,842,170.02`; Machane September food remains `14,408.96` ILS.
+Commit SHA: `1ad6bf4` (implementation, Production migration, governed data resolution, regression test, and initial completion record). Completion documentation commit follows this entry.
+Branch: `codex/oauth-canonical-host`.
+Preview URL: `https://chamah-director-preview.vercel.app` (no Vercel artifact change; isolated database lacks the Production bank-context table and remained unchanged).
+Production URL (if deployed): `https://chamah-portal.vercel.app` (`dpl_FU3tX267H4sNpZZxqq8qNn6y3H2w`; Production database migration and governed data updates deployed; Vercel artifact unchanged).
+Blockers: None.
+Next recommended TRACK: Reconcile the isolated Preview database bank schema with the runtime registry before the next bank-context schema change; no Director classification decision remains for these eight receipts.
+
+### TRACK: REPORT_REGISTRY_V1
+
+TRACK: INTERNAL
+Status: IMPLEMENTED — isolated branch prepared for Preview release
+Summary: Added database-backed REPORT_REGISTRY_V1 and Director-only `list_reports`; direct report calls validate the registry route before existing canonical report RPCs.
+Root cause: Report definitions and routing needed one versioned database source of truth with fail-closed authorization.
+Files changed: `api/mcp.js`; `supabase/migrations/20261207100000_report_registry_v1.sql`; `tests/report-registry-mcp.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Preview registry only; no business-data changes.
+Migrations: `20261207100000_report_registry_v1`.
+Edge Functions: None.
+Tests: Focused MCP/registry tests and build pending isolated branch verification.
+Production impact: None before Preview acceptance.
+Commit SHA: Pending.
+Branch: `codex/report-registry-v1`.
+Preview URL: Pending.
+Production URL (if deployed): None.
+Blockers: None before Preview verification.
+Next recommended TRACK: Deploy isolated Preview, run authenticated MCP acceptance, then promote only after all checks pass.
+
+### TRACK: WORKFORCE_REPORTS_R06_R08_RELEASE
+
+TRACK: INTERNAL
+Status: IMPLEMENTED — isolated release commit pending Preview verification
+Summary: Added inactive R06–R08 registry entries, one shared canonical workforce report provider, and one governed MCP tool with server-side report routing. Standard, holiday-complement, recognized, outside-standard, and retroactive hours remain separate; payroll hours are explicitly not attendance.
+Root cause: Workforce reporting lacked a single canonical provider combining staffing, calendar, payroll enrichment, attribution and cost-quality controls.
+Files changed: `api/mcp.js`; `supabase/migrations/20261209100000_workforce_reports_r06_r08.sql`; `tests/workforce-reports-r06-r08.test.mjs`; `PROJECT_LOG.md`.
+Database changes: Adds nullable canonical holiday complement hours, inactive R06–R08 registry entries, and a read-only provider function.
+Migrations: `20261209100000_workforce_reports_r06_r08` pending Preview application.
+Edge Functions: None.
+Tests: Focused static contract test and Node syntax check pass; live SQL/MCP verification pending.
+Production impact: None; no Production deployment or activation performed.
+Commit SHA: Pending.
+Branch: Isolated release checkout from `fbf981025a94051bce9f19c02f7e391f285dd6bd`.
+Preview URL: Pending.
+Production URL (if deployed): None.
+Blockers: Preview migration and authenticated one-call-per-report verification remain.
+Next recommended TRACK: Apply to isolated Preview, verify Ashkelon September 2026 and attribution reconciliation, then activate and promote only if all gates pass.
+
+
+### TRACK: WORKFORCE_REPORTS_ROLE_QUANTITY_FIX — live activation
+
+TRACK: INTERNAL
+Status: ACTIVE IN PRODUCTION — focused live acceptance passed; isolated Preview acceptance unavailable.
+Summary: Director explicitly approved the staged provider correction and requested activation after disclosure of the Preview blocker. Replaced only the existing read-only workforce report function; no frontend release or business-data mutation.
+Root cause: R06–R08 used general role history rather than canonical financial classification and effective-dated assignments; personal summaries incorrectly restricted non-caregivers; ambiguous base-pay quantities and signed retroactive adjustments needed quality controls.
+Files changed: `supabase/patches/workforce_reports_role_quantity_fix.sql` (previously staged in 523246b670091cfb32b3d8fa1a62b0ea4f241979); this log entry.
+Database changes: Existing public.portal_mcp_workforce_reports signature and grants preserved; pre-change definition hash 432b0d5f24d52aaf32bf9459ea5ddd06; post-change definition hash 1d6ae244216c611b2db0804189ea9c1e. Production project vyyfuaqmbxvfqgbfqooc. Payroll records 264 and assignments 258 unchanged in count.
+Migrations: Actual registered migration 20261209102845_workforce_reports_role_quantity_fix. SQL source is the staged patch at commit above, preceded by an exact pre-change function-hash guard. Existing repository migration timestamps differ from registered Production versions; do not blindly replay or insert an out-of-order migration. Reconcile migration history before any clean rebuild.
+Edge Functions: None.
+Tests: Live Production MCP R06 compared with R05 across 28 daycare/month/payroll-category comparisons, zero differences; caregiver costs 1435980.63 ILS; R07 Ashkelon September smoke test passed; R08 eight employee cases returned consistent summary/detail/deductions, including manager, kitchen, office, ambiguous quantities and signed retro; November missing payroll correctly null. No full isolated Preview run (R02 and schema dependencies absent). This is focused acceptance, not full certification of all report features.
+Production impact: Provider correction active; no Vercel redeployment. Rollback source: prior provider migration 20261209152000_workforce_reports_role_filtered_recognition_calendar_fix_v2.sql at commit cabfbf9ffd449fc438dfa0f68bd9ad3147f0bd25; use a separately governed forward corrective migration if needed.
+Commit SHA: SQL source 523246b670091cfb32b3d8fa1a62b0ea4f241979.
+Branch: codex/r06-r08-production.
+Preview URL: Not deployed.
+Production URL (if deployed): Existing https://chamah-portal.vercel.app.
+Blockers: November payroll absent; isolated Preview dependencies and migration-history naming reconciliation remain for full reproducibility. No assertion of full classroom/eligibility acceptance.
+Next recommended TRACK: Routine report use; address missing source data and release-history reproducibility separately.
+
+
+### TRACK: WORKFORCE_HOUR_EVIDENCE_FIX
+
+Status: ACTIVE IN PRODUCTION — focused acceptance verified.
+Director request: investigate and correct ambiguous/repeated hour quantities across all workforce reports.
+Root cause: raw payroll quantity was treated as paid-hour evidence even when component amount was zero; many October quantities were identical to September. Repetition and zero amount are review signals, not proof of historical origin or nonpayment.
+Change: R06/R07/R08 preserve raw quantities, separate quantities with direct nonzero gross component amount from unverified quantities, expose prior-month repetition, mark partial evidence, suppress definitive utilization/hourly rates/variance and retro estimates on incomplete denominators. War/election is not automatically recognized against spare capacity; independent period/eligibility evidence required. No business-data mutation. Existing employee_profile source remains unchanged.
+Source commit: 2577a2ec241a2cdf3f4c3b863feb90624ed8cb44; patch supabase/patches/workforce_reports_hour_evidence_fix.sql. Production registered migration: 20261209104725_workforce_reports_hour_evidence_fix. Function hash before 1d6ae244216c611b2db0804189ea9c1e, after 3b3b351af63179606abe779ec51d0c38. Payroll records 264, assignments 258; grants retained. Rollback source prior role_quantity_fix patch; use governed forward migration if required. No Vercel deployment.
+Acceptance: read-only shadow calculation across all 264 payroll records Sep–Oct, cost 1,435,980.63 ILS unchanged; verified R07 detail and R08 sampled roles. Live October R06 vs R05 14 financial comparisons, zero differences; all six units flagged partial evidence. Live R07 Machane raw 4309.23, unverified 1083.97 (1066.97 repeated), direct-amount quantity 3225.26, recognized subtotal 2989.51, standard 3015, actual cost 179262.63 ILS; definitive utilization null, evidence-only utilization 99.15%; detail conservation checks pass. Live R08 employee 4045 summary/detail agreement and uncertain retro estimate null.
+Limitations: nonzero amounts do not prove actual attendance or entitlement period; zero amounts can be included in other pay components. Need source/payroll-office confirmation before definitive hour normalization, and explicit current calendar/eligibility evidence for war/election recognition. Isolated Preview schema remains incomplete; registered migration history reconciliation still required. Not full report certification.

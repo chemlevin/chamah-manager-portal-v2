@@ -10,7 +10,31 @@
       "use": "@vercel/node"
     },
     {
+      "src": "api/mcp-analytical.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/mcp-operational-workspace.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/mcp-operational-workspace-runtime.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/mcp-operational-workspace-metadata.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/mcp-analytical-metadata.js",
+      "use": "@vercel/node"
+    },
+    {
       "src": "api/oauth-diagnostics.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/runtime-health.js",
       "use": "@vercel/node"
     },
     {
@@ -47,8 +71,28 @@
       "dest": "/api/mcp.js"
     },
     {
+      "src": "/api/mcp-analytical",
+      "dest": "/api/mcp-analytical.js"
+    },
+    {
+      "src": "/api/mcp-analytical-metadata",
+      "dest": "/api/mcp-analytical-metadata.js"
+    },
+    {
+      "src": "/api/mcp-operational-workspace",
+      "dest": "/api/mcp-operational-workspace-runtime.js"
+    },
+    {
+      "src": "/api/mcp-operational-workspace-metadata",
+      "dest": "/api/mcp-operational-workspace-metadata.js"
+    },
+    {
       "src": "/api/oauth-diagnostics",
       "dest": "/api/oauth-diagnostics.js"
+    },
+    {
+      "src": "/api/runtime-health",
+      "dest": "/api/runtime-health.js"
     },
     {
       "src": "/api/budget",

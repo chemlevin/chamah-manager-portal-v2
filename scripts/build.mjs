@@ -1,6 +1,8 @@
 import { cp, rm, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import runtimeContracts from '../config/runtime-contracts.json' with { type: 'json' };
+import { validateRuntimeConsistency } from '../api/runtime-consistency.js';
 await import('./generate-management-catalog.mjs');
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
@@ -16,21 +18,22 @@ for (const entry of await readdir(portalSource)) {
   await cp(join(portalSource, entry), join('dist', entry), { recursive: true });
 }
 
+const environment = String(process.env.CHAMAH_ENVIRONMENT || '').trim().toLowerCase();
+const contract = runtimeContracts[environment];
+if (!contract) throw new Error('CHAMAH_ENVIRONMENT must be production or preview.');
 const previewSupabaseUrl = String(process.env.CHAMAH_SUPABASE_URL || '').replace(/\/$/, '');
 const previewSupabaseKey = String(process.env.CHAMAH_SUPABASE_PUBLISHABLE_KEY || '');
-if (Boolean(previewSupabaseUrl) !== Boolean(previewSupabaseKey)) {
-  throw new Error('CHAMAH_SUPABASE_URL and CHAMAH_SUPABASE_PUBLISHABLE_KEY must be configured together.');
-}
-if (previewSupabaseUrl) {
-  const productionUrl = 'https://vyyfuaqmbxvfqgbfqooc.supabase.co';
-  const productionKey = 'sb_publishable_4MKSdjf7O1oVS4SWhQ36Qw_QUKW8dyW';
+const previewSupabaseIssuer = String(process.env.CHAMAH_OAUTH_ISSUER || '').replace(/\/$/, '');
+const runtime = validateRuntimeConsistency({ ...process.env, CHAMAH_ENVIRONMENT: environment });
+if (!runtime.ok) throw new Error(`Environment consistency check failed: ${runtime.errors.join('; ')}`);
+{
   const javascriptFiles = (await readdir('dist', { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
     .map((entry) => join(entry.parentPath || entry.path, entry.name));
   javascriptFiles.push(join('dist', 'oauth-consent.js'));
   for (const file of javascriptFiles) {
     const source = await readFile(file, 'utf8');
-    const configured = source.replaceAll(productionUrl, previewSupabaseUrl).replaceAll(productionKey, previewSupabaseKey);
+    const configured = source.replaceAll('__CHAMAH_PUBLISHABLE_KEY__', previewSupabaseKey).replaceAll('__CHAMAH_SUPABASE_URL__', runtime.supabaseUrl).replaceAll('__CHAMAH_PORTAL_ORIGIN__', runtime.portalOrigin).replaceAll('__CHAMAH_MCP_ORIGIN__', runtime.mcpOrigin);
     if (configured !== source) await writeFile(file, configured);
   }
 }

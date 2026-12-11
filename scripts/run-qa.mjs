@@ -1,9 +1,6 @@
 import { spawn } from 'node:child_process';
 
 const update = process.argv.includes('--update');
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-
 function run(command, args) {
   return new Promise((resolve) => {
     const child = spawn(command, args, { stdio: 'inherit', shell: false });
@@ -15,11 +12,11 @@ function run(command, args) {
   });
 }
 
-let code = await run(npmCmd, ['run', 'build']);
+let code = await run(process.execPath, ['scripts/build.mjs']);
 if (code === 0) {
-  const args = ['playwright', 'test'];
+  const args = ['node_modules/@playwright/test/cli.js', 'test'];
   if (update) args.push('--update-snapshots');
-  code = await run(npxCmd, args);
+  code = await run(process.execPath, args);
 }
-await run(npmCmd, ['run', 'qa:report']);
+await run(process.execPath, ['tests/report.mjs']);
 process.exit(code);
