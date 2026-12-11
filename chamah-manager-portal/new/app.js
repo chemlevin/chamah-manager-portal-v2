@@ -14,18 +14,17 @@ import { mountEmployeesWorkbench } from './employees-workbench.js';
 import { mountPayrollWorkbench } from './payroll-workbench.js';
 import { payrollLandingTemplate, payrollOpenTemplate, mountPayrollOpen, payrollMonthsTemplate, mountPayrollMonths, payrollReportsTemplate, mountPayrollReports } from './payroll-module.js';
 import { mountWorkbenchPolish } from './workbench-polish.js';
+import { getPasswordRecoveryRedirect } from './auth-routing.js';
 
 window.parsePayrollWorkbookForWorkbench = parsePayrollWorkbook;
 
-const SUPABASE_URL = 'https://vyyfuaqmbxvfqgbfqooc.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_4MKSdjf7O1oVS4SWhQ36Qw_QUKW8dyW';
+const SUPABASE_URL = '__CHAMAH_SUPABASE_URL__';
+const SUPABASE_KEY = '__CHAMAH_PUBLISHABLE_KEY__';
 const SESSION_KEY = 'chamah.portal.session';
 const SESSION_REFRESH_LEEWAY_SECONDS = 60;
 const AUTO_REFRESH_MAX_DELAY_MS = 30 * 60 * 1000;
 const AUTO_REFRESH_RETRY_MS = 30 * 1000;
 const MIN_PASSWORD_LENGTH = 10;
-const PRODUCTION_PORTAL_URL = 'https://chamah-portal.vercel.app/';
-const PREVIEW_PORTAL_URL = 'https://chamah-portal-chemlevin-chamah.vercel.app/';
 const OAUTH_RESUME_PARAM = 'oauth_resume';
 const $ = (selector) => document.querySelector(selector);
 const money = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 });
@@ -246,11 +245,7 @@ async function signInWithPassword(email, password) {
 }
 
 async function requestPasswordRecovery(email) {
-  const redirectUrl = location.hostname === new URL(PRODUCTION_PORTAL_URL).hostname
-    ? PRODUCTION_PORTAL_URL
-    : location.hostname.endsWith('.vercel.app')
-      ? PREVIEW_PORTAL_URL
-      : `${location.origin}/`;
+  const redirectUrl = getPasswordRecoveryRedirect(location.origin);
   const response = await fetch(`${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectUrl)}`, {
     method: 'POST',
     headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
@@ -1124,7 +1119,7 @@ function generalDashboardShell(unit) {
   return `<section class="financial-heading"><div><p class="eyebrow">דשבורד כספים</p><h1>דשבורד כספים · ${escapeHtml(unit.display_name)}</h1><p>תמונת מצב ניהולית המבוססת על הנתונים הקיימים בלבד.</p></div><div class="dashboard-context"><span><small>יחידת הקצאה</small><strong>${escapeHtml(unit.display_name)}</strong></span><span><small>שנת לימודים</small><strong id="context-year">—</strong></span><span><small>תקופה נבחרת</small><strong id="context-period">—</strong></span></div></section>
   <section class="global-toolbar panel" aria-label="פעולות דשבורד"><button id="refresh-dashboard" class="button button-secondary" type="button">↻ רענון נתונים</button><span class="last-updated"><small>עודכן לאחרונה</small><strong id="last-updated">טרם עודכן</strong></span><div class="toolbar-actions"><button class="button button-quiet" type="button" data-export="print">הדפסה</button><button class="button button-quiet" type="button" data-export="pdf">PDF</button><button class="button button-quiet" type="button" data-export="excel">Excel</button></div></section>
   <div id="general-state" class="dashboard-skeleton" aria-live="polite">${Array.from({ length: 8 }, () => '<span></span>').join('')}</div>
-  <div id="general-dashboard" hidden><section class="school-year-summary panel" aria-labelledby="summary-title"><div><p class="eyebrow">סיכום שנת הלימודים</p><h2 id="summary-title">מתחילת שנת הלימודים</h2><p id="summary-range">—</p></div><div id="school-year-metrics" class="summary-metrics"></div><div><small>עד חודש הנתונים האחרון</small><strong id="summary-month">—</strong></div></section><section class="period-panel panel"><div><h2>בחירת תקופה</h2><p>בחרי יחידות וחודש אחד או מספר חודשים. הסיכום השנתי נשאר קבוע.</p></div><div class="chip-filters"><fieldset id="unit-filter-group" hidden><legend>יחידות</legend><div id="unit-chips" class="filter-chips"></div></fieldset><fieldset><legend>שנת לימודים</legend><div id="year-chips" class="filter-chips"></div></fieldset><fieldset><legend>חודשים</legend><div id="month-chips" class="filter-chips month-chips"></div></fieldset></div></section><section id="kpis" class="financial-kpis" aria-label="מדדים מרכזיים"></section><section class="expandable-sections" aria-label="פירוט הדשבורד">${[['budget','קטגוריות תקציב'],['payroll','שכר'],['hours','שעות נדרשות'],['children','ילדים לפי חודש וכיתה'],['bank','תנועות בנק'],['quality','דורש תשומת לב']].map(([id, label]) => `<details class="dashboard-detail panel"><summary>${label}<span>פתיחת פירוט</span></summary><div id="detail-${id}" class="detail-content"></div></details>`).join('')}</section></div>
+  <div id="general-dashboard" hidden><section class="school-year-summary panel" aria-labelledby="summary-title"><div><p class="eyebrow">סיכום שנת הלימודים</p><h2 id="summary-title">מתחילת שנת הלימודים</h2><p id="summary-range">—</p></div><div id="school-year-metrics" class="summary-metrics"></div><div><small>עד חודש הנתונים האחרון</small><strong id="summary-month">—</strong></div></section><section class="period-panel panel"><div><h2>בחירת תקופה</h2><p>בחרי יחידות וחודש אחד או מספר חודשים. הסיכום השנתי נשאר קבוע.</p></div><div class="chip-filters"><fieldset id="unit-filter-group" hidden><legend>יחידות</legend><div id="unit-chips" class="filter-chips"></div></fieldset><fieldset><legend>שנת לימודים</legend><div id="year-chips" class="filter-chips"></div></fieldset><fieldset><legend>חודשים</legend><div id="month-chips" class="filter-chips month-chips"></div></fieldset></div></section><section id="kpis" class="financial-kpis" aria-label="מדדים מרכזיים"></section><section class="expandable-sections" aria-label="פירוט הדשבורד">${[['budget','קטגוריות תקציב'],['payroll','שכר'],['hours','שעות נדרשות'],['children','ילדים'],['bank','תנועות בנק'],['quality','דורש תשומת לב']].map(([id, label]) => `<details class="dashboard-detail panel"><summary>${label}<span>פתיחת פירוט</span></summary><div id="detail-${id}" class="detail-content"></div></details>`).join('')}</section></div>
   <aside id="kpi-panel" class="kpi-panel" hidden aria-labelledby="kpi-panel-title"><button id="close-kpi-panel" class="icon-button" type="button" aria-label="סגירת מרכז המידע">×</button><p class="eyebrow">מרכז מידע</p><h2 id="kpi-panel-title"></h2><p id="kpi-filters" class="kpi-context"></p><div class="info-tabs" role="tablist">${[['explanation','הסבר'],['calculation','חישוב עסקי'],['details','פירוט'],['source','נתוני מקור'],['actions','פעולות']].map(([id,label], index) => `<button type="button" role="tab" data-info-tab="${id}" aria-selected="${index === 0}">${label}</button>`).join('')}</div><section class="info-tab-panel" data-info-panel="explanation"><p id="kpi-description"></p></section><section class="info-tab-panel" data-info-panel="calculation" hidden><p id="kpi-calculation"></p></section><section class="info-tab-panel" data-info-panel="details" hidden><div id="kpi-details" class="source-records"></div></section><section class="info-tab-panel" data-info-panel="source" hidden><p id="kpi-source" class="source-note"></p><div id="kpi-records" class="source-records"></div></section><section class="info-tab-panel" data-info-panel="actions" hidden><div class="info-actions"><button class="button button-secondary" type="button" data-info-action="print">הדפסה</button><button class="button button-secondary" type="button" data-info-action="pdf">ייצוא PDF</button><button class="button button-secondary" type="button" data-info-action="excel">ייצוא Excel</button></div></section></aside><button id="kpi-backdrop" class="kpi-backdrop" type="button" aria-label="סגירת מרכז המידע" hidden></button><div id="export-message" class="toast" role="status" hidden></div>`;
 }
 
@@ -1203,10 +1198,9 @@ async function loadGeneralDashboard() {
   generalStatus = 'loading';
   generalError = '';
   try {
-    const [config, enrollment, childPlacements, payroll, bank, ba, issues, budgetSnapshots, employments, employees, assignments] = await Promise.all([
+    const [config, enrollment, payroll, bank, ba, issues, budgetSnapshots, employments, employees, assignments] = await Promise.all([
       runtimeConfiguration('dashboards.finance'),
       rest('monthly_enrollment', 'select=monthly_enrollment_id,classroom_id,reporting_month,age_group_id,children_count'),
-      rpc('portal_child_monthly_placements'),
       rest('payroll_records', 'select=payroll_record_id,parent_payroll_record_id,row_kind,employment_id,payroll_month,source_employee_identifier,source_record_identifier,employer_cost,actual_hours,actual_allocation_unit_id,actual_daycare_id,role_id'),
       rest('bank_transactions', 'select=bank_transaction_id,transaction_date,description,amount'),
       rest('bank_allocations', 'select=bank_allocation_id,bank_transaction_id,movement_type,allocation_unit_id,daycare_id,budget_month,allocation_amount,budget_category_id'),
@@ -1217,7 +1211,7 @@ async function loadGeneralDashboard() {
       rest('employee_assignments', 'select=assignment_id,employment_id,allocation_unit_id,daycare_id,classroom_id,role_id,effective_from,effective_to,is_primary')
     ]);
     const { years = [], months = [], daycares = [], dsy = [], classrooms = [], units = [], budgetCategories = [], budgetRules = [], workCalendars = [], staffingParameters = [], ageGroups = [], roles = [] } = config;
-    generalModel = { years, months, daycares, dsy, classrooms, enrollment, childPlacements, payroll, bank, ba, units: activeUnits(units), issues, budgetSnapshots, budgetCategories, budgetRules, workCalendars, staffingParameters, ageGroups, roles, employments, employees, assignments };
+    generalModel = { years, months, daycares, dsy, classrooms, enrollment, payroll, bank, ba, units: activeUnits(units), issues, budgetSnapshots, budgetCategories, budgetRules, workCalendars, staffingParameters, ageGroups, roles, employments, employees, assignments };
     generalStatus = 'ready';
     generalLastUpdated = new Date();
   } catch (error) {
@@ -1324,23 +1318,12 @@ function budgetMatrixTemplate(rows, daycares) {
   return `<div class="table-wrap budget-matrix"><table class="data-table"><thead><tr><th>קטגוריה</th>${daycares.map((daycare) => `<th>${escapeHtml(daycare.display_name)}</th>`).join('')}</tr></thead><tbody>${categories.map((category) => `<tr><th>${escapeHtml(category)}</th>${daycares.map((daycare) => { const cell = cells.find((row) => row.קטגוריה === category && row.מעון === daycare.display_name); return `<td>${cell ? `<button type="button" class="budget-cell status-${cell.__status}" data-budget-cell="${escapeHtml(cell.__key)}"><span>${cell.בפועל}</span><small>תקציב ${cell.תקציב}</small><small>ניצול ${cell.ניצול}</small></button>` : 'No Data'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-function childPlacementRowsTemplate(rows = []) {
-  if (!rows.length) return '<div class="empty-state compact">אין שיבוצי ילדים בחודש שנבחר.</div>';
-  const sorted = [...rows].sort((a, b) =>
-    String(a.reporting_month || '').localeCompare(String(b.reporting_month || '')) ||
-    String(a.classroom_name || '').localeCompare(String(b.classroom_name || ''), 'he') ||
-    String(a.last_name || '').localeCompare(String(b.last_name || ''), 'he') ||
-    String(a.first_name || '').localeCompare(String(b.first_name || ''), 'he')
-  );
-  return `<div class="table-wrap"><table class="data-table"><thead><tr><th>חודש</th><th>כיתה</th><th>תלמיד/ה</th></tr></thead><tbody>${sorted.map((row) => `<tr><td>${escapeHtml(String(row.reporting_month || '').slice(0, 7))}</td><td>${escapeHtml(row.classroom_name || 'לא זמין')}</td><td><button class="button button-quiet" type="button" data-child-placement="${escapeHtml(row.child_id)}">${escapeHtml([row.first_name, row.last_name].filter(Boolean).join(' ') || 'ללא שם')}</button></td></tr>`).join('')}</tbody></table></div>`;
-}
-
 function renderDetailSections(view) {
   const calculatedRows = view.calculatedBudget.rows;
   $('#detail-budget').innerHTML = view.organizationMatrix || sourceRowsTemplate(view.budgetCategoryRows);
   $('#detail-payroll').innerHTML = sourceRowsTemplate(view.payrollDetails);
   $('#detail-hours').innerHTML = sourceRowsTemplate(calculatedRows.filter((row) => row.type === 'classroom').map((row) => ({ חודש: row.month, מעון: row.daycare, כיתה: row.classroom, 'קבוצת גיל': row.ageGroup, 'שעות נדרשות': number.format(row.requiredHours || 0) })));
-  $('#detail-children').innerHTML = childPlacementRowsTemplate(view.childPlacements);
+  $('#detail-children').innerHTML = sourceRowsTemplate(view.childrenDetails);
   $('#detail-bank').innerHTML = sourceRowsTemplate(view.bankAllocations.map((row) => ({ חודש: row.budget_month, יחידה: view.unitById.get(row.allocation_unit_id)?.display_name || 'לא שויך', קטגוריה: view.categoryMap.get(row.budget_category_id)?.display_name || 'לא שויך', סכום: money.format(row.allocation_amount), תיאור: view.bankById.get(row.bank_transaction_id)?.description || '' })));
   $('#detail-quality').innerHTML = sourceRowsTemplate([...generalModel.issues.map((row) => ({ חומרה: row.severity, תחום: row.entity_type || '', הסבר: row.explanation })), ...view.calculationIssues.map((row) => ({ חומרה: 'שגיאת חישוב', תחום: row.code, הסבר: row.message, מעון: row.daycare || '', חודש: row.month || '' }))]);
 }
@@ -1354,15 +1337,12 @@ function renderGeneralData() {
   const selectedUnitIds = unitId === 'organization' ? selectedDashboardUnitIds : new Set([unitId]);
   const relevantDaycares = generalModel.daycares.filter((item) => selectedUnitIds.has(item.allocation_unit_id));
   const relevantDaycareIds = new Set(relevantDaycares.map((item) => item.daycare_id));
-  const childPlacements = (generalModel.childPlacements || []).filter((item) => relevantDaycareIds.has(item.daycare_id) && selectedMonthSet.has(month(item.reporting_month)));
-  const latestPlacementMonth = [...new Set(childPlacements.map((item) => month(item.reporting_month)))].sort().at(-1);
-  const latestPlacements = latestPlacementMonth ? childPlacements.filter((item) => month(item.reporting_month) === latestPlacementMonth) : [];
   const relevantDsyIds = new Set(generalModel.dsy.filter((item) => relevantDaycareIds.has(item.daycare_id) && item.school_year_id === selectedSchoolYearId && item.is_operating).map((item) => item.daycare_school_year_id));
   const classroomIds = new Set(generalModel.classrooms.filter((item) => relevantDsyIds.has(item.daycare_school_year_id)).map((item) => item.classroom_id));
   const enrollment = generalModel.enrollment.filter((item) => classroomIds.has(item.classroom_id) && selectedMonthSet.has(month(item.reporting_month)));
   const latestEnrollmentMonth = [...new Set(enrollment.map((item) => month(item.reporting_month)))].sort().at(-1);
   const latestEnrollment = latestEnrollmentMonth ? enrollment.filter((item) => month(item.reporting_month) === latestEnrollmentMonth) : [];
-  const children = latestPlacements.length ? latestPlacements.length : latestEnrollment.length ? sum(latestEnrollment, (item) => item.children_count) : null;
+  const children = latestEnrollment.length ? sum(latestEnrollment, (item) => item.children_count) : null;
   const roleById = new Map(generalModel.roles.map((item) => [item.role_id, item]));
   const bankById = new Map(generalModel.bank.map((item) => [item.bank_transaction_id, item]));
   const categoryMap = new Map(generalModel.budgetCategories.map((item) => [item.budget_category_id, item]));
@@ -1412,7 +1392,7 @@ function renderGeneralData() {
     const assignment = generalModel.assignments.find((item) => item.employment_id === record?.employment_id && (!item.effective_from || item.effective_from <= record.payroll_month) && (!item.effective_to || item.effective_to >= record.payroll_month) && (item.role_id === allocation.role_id || item.is_primary));
     return { חודש: record?.payroll_month || '', עובד: employee ? `${employee.first_name || ''} ${employee.last_name || ''}`.trim() : record?.source_employee_identifier || 'לא זמין', תפקיד: roleById.get(allocation.role_id)?.display_name || 'לא זמין', כיתה: classroomById.get(assignment?.classroom_id)?.display_name || 'ללא שיוך כיתה', שעות: number.format(allocation.actual_hours || 0), 'עלות שכר': money.format(allocation.actual_amount) };
   });
-  const childrenDetails = childPlacements.map((row) => ({ חודש: row.reporting_month, מעון: row.daycare_name || 'לא זמין', כיתה: row.classroom_name || 'לא זמין', ילד: [row.first_name, row.last_name].filter(Boolean).join(' ') || 'ללא שם' }));
+  const childrenDetails = latestEnrollment.map((row) => { const classroom = classroomById.get(row.classroom_id); const daycare = daycareById.get(dsyById.get(classroom?.daycare_school_year_id)?.daycare_id); return { חודש: row.reporting_month, מעון: daycare?.display_name || 'לא זמין', כיתה: classroom?.display_name || 'לא זמין', 'קבוצת גיל': ageById.get(row.age_group_id)?.display_name || 'לא זמין', ילדים: number.format(row.children_count) }; });
   const sourceIncome = incomeRows.map((row) => ({ חודש: row.budget_month, יחידה: unitById.get(row.allocation_unit_id)?.display_name || 'לא שויך', קטגוריה: row.category?.display_name || 'לא שויך', סכום: money.format(row.effect), תיאור: bankById.get(row.bank_transaction_id)?.description || '' }));
   const sourceExpenses = expenseRows.map((row) => ({ חודש: row.budget_month, יחידה: unitById.get(row.allocation_unit_id)?.display_name || 'לא שויך', קטגוריה: row.category?.display_name || 'לא שויך', סכום: money.format(row.effect), תיאור: bankById.get(row.bank_transaction_id)?.description || '' }));
   const hoursDetails = budgetRecords.filter((row) => row.type === 'classroom').map((row) => ({ חודש: row.month, מעון: row.daycare, כיתה: row.classroom, 'קבוצת גיל': row.ageGroup, ילדים: number.format(row.children), 'שעות נדרשות': number.format(row.requiredHours || 0) }));
@@ -1456,7 +1436,7 @@ function renderGeneralData() {
   $('#last-updated').textContent = generalLastUpdated ? new Intl.DateTimeFormat('he-IL', { dateStyle: 'short', timeStyle: 'short' }).format(generalLastUpdated) : 'טרם עודכן';
   const budgetCategoryRows = buildBudgetCategoryRows({ calculatedBudget, bankAllocations, payrollAllocations, relevantDaycares, categoryMap, unitById });
   const organizationMatrix = unitId === 'organization' ? budgetMatrixTemplate(budgetCategoryRows, relevantDaycares) : '';
-  renderDetailSections({ payrollAllocations, bankAllocations, bankById, categoryMap, unitById, childrenDetails, childPlacements, payrollDetails, budgetCategoryRows, organizationMatrix, calculatedBudget, calculationIssues });
+  renderDetailSections({ payrollAllocations, bankAllocations, bankById, categoryMap, unitById, childrenDetails, payrollDetails, budgetCategoryRows, organizationMatrix, calculatedBudget, calculationIssues });
   $('#general-state').hidden = true;
   $('#general-dashboard').hidden = false;
   bindDashboardDynamicInteractions();
@@ -1677,37 +1657,10 @@ function bindDashboardDynamicInteractions() {
   document.querySelectorAll('.kpi-info-button').forEach((button) => button.addEventListener('click', () => openKpiPanel(button.dataset.kpi)));
   document.querySelectorAll('[data-budget-cell]').forEach((button) => button.addEventListener('click', () => openKpiPanel(`budget:${button.dataset.budgetCell}`)));
   document.querySelectorAll('[data-staff-record]').forEach((button) => button.addEventListener('click', () => openStaffRecord(button.dataset.staffRecord)));
-  document.querySelectorAll('[data-child-placement]').forEach((button) => button.addEventListener('click', () => openChildPlacementCard(button.dataset.childPlacement)));
   $('#close-staff-record')?.addEventListener('click', () => { $('#staff-record-panel').hidden = true; $('#kpi-backdrop').hidden = true; });
   $('#staff-search')?.addEventListener('input', (event) => { staffFilters.query = event.target.value; renderStaffData(); $('#staff-search')?.focus(); });
   $('#staff-status-filter')?.addEventListener('change', (event) => { staffFilters.status = event.target.value; renderStaffData(); });
   $('#staff-daycare-filter')?.addEventListener('change', (event) => { staffFilters.daycare = event.target.value; renderStaffData(); });
-}
-
-function openChildPlacementCard(childId) {
-  const history = (generalModel.childPlacements || [])
-    .filter((row) => row.child_id === childId)
-    .sort((a, b) => String(a.reporting_month || '').localeCompare(String(b.reporting_month || '')));
-  if (!history.length) return;
-  const person = history[0];
-  const name = [person.first_name, person.last_name].filter(Boolean).join(' ') || 'כרטיס ילד';
-  const detailRows = history.map((row) => ({
-    חודש: String(row.reporting_month || '').slice(0, 7),
-    מעון: row.daycare_name || 'לא זמין',
-    כיתה: row.classroom_name || 'לא זמין'
-  }));
-  $('#kpi-panel-title').textContent = name;
-  $('#kpi-description').textContent = 'היסטוריית השיבוץ הקנונית של הילד לפי חודש.';
-  $('#kpi-calculation').textContent = 'כל חודש נשמר בנפרד ומקשר את הילד למעון ולכיתה של אותו חודש. נתוני גבייה לבדם אינם קובעים נוכחות.';
-  $('#kpi-source').textContent = 'CHILD_CLASSROOM_MONTH · שיבוץ חודשי מאומת';
-  $('#kpi-filters').textContent = 'כרטיס ילד · חודש → מעון → כיתה';
-  $('#kpi-details').innerHTML = sourceRowsTemplate(detailRows);
-  $('#kpi-records').innerHTML = sourceRowsTemplate(detailRows);
-  document.querySelectorAll('[data-info-tab]').forEach((button, index) => button.setAttribute('aria-selected', String(index === 0)));
-  document.querySelectorAll('[data-info-panel]').forEach((panel) => { panel.hidden = panel.dataset.infoPanel !== 'explanation'; });
-  $('#kpi-panel').hidden = false;
-  $('#kpi-backdrop').hidden = false;
-  $('#close-kpi-panel').focus();
 }
 
 function openKpiPanel(id) {
